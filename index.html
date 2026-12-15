@@ -482,6 +482,9 @@ li::marker{color:var(--gold)}
 
 /* Peças SVG e coordenadas, compartilhadas pelo mini e pelo tabuleiro de estudo */
 .mini-board .pc,.chessboard .pc{position:relative;z-index:1;display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}
+/* As casas do tabuleiro são criadas uma única vez: peça, ponto de destino e
+   coordenada ficam sempre no DOM e só entram e saem de vista com .off. */
+.chessboard .pc.off,.chessboard .dot.off,.chessboard .cr.off,.chessboard .cf.off{display:none}
 .cr,.cf{position:absolute;font-weight:700;line-height:1;pointer-events:none;user-select:none}
 .cr{top:2px;left:3px}
 .cf{right:3px;bottom:2px}
@@ -612,7 +615,8 @@ img.mod-ico{object-fit:cover;background:var(--surface-2);transition:transform .2
 .chessboard{
   /* As 8 linhas precisam ser explícitas: sem elas as linhas com peças ficam mais altas. */
   display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);
-  width:min(540px,100%);aspect-ratio:1;
+  /* Quem define a largura é .tb-board-wrap (que o usuário pode redimensionar). */
+  width:100%;aspect-ratio:1;
   border-radius:6px;overflow:hidden;box-shadow:var(--shadow-lift);touch-action:none;
 }
 .chessboard:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
@@ -658,6 +662,17 @@ img.mod-ico{object-fit:cover;background:var(--surface-2);transition:transform .2
 .tb-main{display:flex;gap:10px;align-items:stretch;flex:0 1 auto;min-width:0;max-width:100%}
 .tb-side{flex:0 1 360px;max-width:100%}
 .tb-board-wrap{position:relative;width:540px;max-width:100%}
+/* Tabuleiro redimensionável (análise): a largura vem de --tb-size, gravada em
+   localStorage. Propriedade, e não style.width, para o celular poder voltar a
+   100% por media query. */
+.tb-board-wrap.redim{width:var(--tb-size,540px)}
+.tb-resize{
+  position:absolute;right:-3px;bottom:-3px;z-index:60;width:14px;height:14px;
+  padding:0;border:0;border-radius:3px;background:transparent;cursor:nwse-resize;
+  touch-action:none;
+  background-image:linear-gradient(135deg,transparent 42%,var(--text-3) 42%,var(--text-3) 54%,transparent 54%,transparent 68%,var(--text-3) 68%,var(--text-3) 80%,transparent 80%);
+}
+.tb-resize:hover,.tb-resize:focus-visible{background-image:linear-gradient(135deg,transparent 42%,var(--gold) 42%,var(--gold) 54%,transparent 54%,transparent 68%,var(--gold) 68%,var(--gold) 80%,transparent 80%)}
 .evalwrap{display:flex;flex-direction:column;align-items:center;gap:6px;flex:0 0 22px}
 .evalbar{position:relative;flex:1;width:16px;border-radius:999px;overflow:hidden;background:#17171a;border:1px solid var(--line)}
 .evalbar i{position:absolute;left:0;right:0;bottom:0;height:50%;background:linear-gradient(180deg,#f2f2f4,#d9d9de);transition:height .3s var(--ease)}
@@ -807,10 +822,12 @@ img.mod-ico{object-fit:cover;background:var(--surface-2);transition:transform .2
 .an-evalwrap{display:flex;flex-direction:column;align-items:center;gap:6px;flex:0 0 22px;align-self:stretch;min-height:300px}
 .an-board-col{flex:1 1 auto;min-width:0}
 .an-nav{margin:12px 0 0}
-.an-side{flex:0 0 240px;min-width:0}
+.an-side{flex:0 0 300px;min-width:0}
 .an-side h3{margin:0 0 8px;font-size:.95rem}
 .an-moves{max-height:460px;overflow:auto}
-.an-moves .mv{border-left:3px solid transparent;display:inline-flex;align-items:center;gap:4px}
+.an-moves .mv{border-left:3px solid transparent;display:inline-flex;align-items:center;gap:4px;padding:6px 10px}
+/* Tempo gasto no lance (vem do %clk do PGN): discreto, ao lado do SAN. */
+.an-moves .mv .tt{font-size:.68rem;font-weight:500;color:var(--text-3);font-variant-numeric:tabular-nums}
 .an-moves .mv.c-book{color:#a88865;border-left-color:#a88865}
 .an-moves .mv.c-bril{color:#1baca6;border-left-color:#1baca6}
 .an-moves .mv.c-best{color:#96bc4b;border-left-color:#96bc4b}
@@ -860,13 +877,17 @@ img.mod-ico{object-fit:cover;background:var(--surface-2);transition:transform .2
   background:rgba(91,143,176,.12);border:1px solid rgba(91,143,176,.45);
 }
 .an-var b{color:#9ec5de}
-.an-grafico{margin-top:18px;height:170px}
+/* Gráfico dentro da coluna de lances, entre a lista e a legenda. */
+.an-grafico{position:relative;margin-top:12px;height:120px}
 #an-board .tb-side{display:none}
 #an-board .tb-main{width:100%}
 @media(max-width:900px){
   .an-arena{flex-wrap:wrap}
   .an-side{flex:1 1 100%}
   .an-moves{max-height:220px}
+  /* No celular o tabuleiro ocupa a largura toda e não se redimensiona. */
+  .tb-board-wrap.redim{width:100%}
+  .tb-resize{display:none}
 }
 @media(max-width:600px){
   .an-arena{gap:10px}
@@ -1300,11 +1321,11 @@ img.mod-ico{object-fit:cover;background:var(--surface-2);transition:transform .2
           <div class="an-side">
             <h3>Lances</h3>
             <div class="bd-moves an-moves" id="an-moves"></div>
+            <div class="an-grafico">
+              <canvas id="an-chart" aria-label="Gr&aacute;fico de avalia&ccedil;&atilde;o"></canvas>
+            </div>
             <div class="an-legenda" id="an-legenda" aria-label="Legenda das classifica&ccedil;&otilde;es"></div>
           </div>
-        </div>
-        <div class="an-grafico">
-          <canvas id="an-chart" height="150" aria-label="Gr&aacute;fico de avalia&ccedil;&atilde;o"></canvas>
         </div>
       </div>
     </div>
@@ -2522,12 +2543,14 @@ async function criarTabuleiro(container, opcoes) {
         <div class="evalbar" role="img" aria-label="Avalia&ccedil;&atilde;o da posi&ccedil;&atilde;o"><i></i></div>
         <span class="eb-val">&hellip;</span>
       </div>` : ""}
-      <div class="tb-board-wrap">
+      <div class="tb-board-wrap${o.redimensionavel ? " redim" : ""}">
         <div class="tb-topo">
           <button type="button" class="tb-som" aria-label="Desativar som" aria-pressed="true">&#128266;</button>
         </div>
         <div class="chessboard" tabindex="0" role="application" aria-label="Tabuleiro de xadrez"></div>
         <div class="anim-overlay" aria-hidden="true"></div>
+        ${o.redimensionavel ? `<button type="button" class="tb-resize"
+          aria-label="Redimensionar o tabuleiro" title="Arraste para mudar o tamanho"></button>` : ""}
       </div>
     </div>
     <div class="tb-side">
@@ -2567,6 +2590,69 @@ async function criarTabuleiro(container, opcoes) {
   const elVal = container.querySelector(".eb-val");
   const elMotor = container.querySelector(".mt-nome");
   const elProf = container.querySelector(".sel-prof");
+  /* ---- Redimensionar o tabuleiro (alça no canto inferior direito) ----
+     O arrasto segue só o eixo X e o tabuleiro continua quadrado pelo
+     aspect-ratio do CSS. O máximo depende da largura disponível na arena: a
+     coluna de lances (300), a barra de avaliação (22) e os vãos (40). */
+  const TB_TAM_CHAVE = "chess_board_size";
+  const TB_TAM_MIN = 360;
+  const TB_TAM_PADRAO = 540;
+  const alca = container.querySelector(".tb-resize");
+
+  function tbTamanhoMax() {
+    const arena = container.closest(".an-arena") || container.parentElement;
+    const largura = arena ? arena.clientWidth : window.innerWidth;
+    return Math.max(TB_TAM_MIN, Math.round(largura - 362));
+  }
+
+  let tbAplicado = 0;
+  function tbAplicarTamanho(px) {
+    const v = Math.round(Math.max(TB_TAM_MIN, Math.min(px, tbTamanhoMax())));
+    /* Escrever o mesmo valor de novo faria o ResizeObserver abaixo entrar em laço. */
+    if (v !== tbAplicado) {
+      tbAplicado = v;
+      wrap.style.setProperty("--tb-size", v + "px");
+    }
+    return v;
+  }
+
+  if (alca) {
+    let tbDesejado = TB_TAM_PADRAO;
+    try { tbDesejado = Number(localStorage.getItem(TB_TAM_CHAVE)) || TB_TAM_PADRAO; } catch (_e) { /* sem storage */ }
+    tbAplicarTamanho(tbDesejado);
+    let arrasto = null;
+    alca.addEventListener("pointerdown", ev => {
+      ev.preventDefault();
+      arrasto = {x: ev.clientX, largura: wrap.getBoundingClientRect().width};
+      try { alca.setPointerCapture(ev.pointerId); } catch (_e) { /* sem captura */ }
+    });
+    alca.addEventListener("pointermove", ev => {
+      if (!arrasto) return;
+      tbDesejado = tbAplicarTamanho(arrasto.largura + (ev.clientX - arrasto.x));
+    });
+    const fim = () => {
+      if (!arrasto) return;
+      arrasto = null;
+      try { localStorage.setItem(TB_TAM_CHAVE, String(tbDesejado)); } catch (_e) { /* sem storage */ }
+    };
+    alca.addEventListener("pointerup", fim);
+    alca.addEventListener("pointercancel", fim);
+    /* Janela estreitada depois: o tabuleiro encolhe junto; ao alargar de novo
+       ele volta ao tamanho escolhido, porque o pedido fica guardado aqui. O
+       ResizeObserver também cobre a montagem: quando o tabuleiro nasce com a
+       aba ainda escondida, a largura disponível só aparece depois. */
+    window.addEventListener("resize", () => tbAplicarTamanho(tbDesejado));
+    const arena = container.closest(".an-arena") || container.parentElement;
+    if (arena && window.ResizeObserver) {
+      const ro = new ResizeObserver(() => {
+        if (arrasto) return;
+        /* Fora do callback: mexer no tamanho aqui dentro reabriria o observer. */
+        requestAnimationFrame(() => { if (!arrasto) tbAplicarTamanho(tbDesejado); });
+      });
+      ro.observe(arena);
+    }
+  }
+
   if (elProf) {
     elProf.addEventListener("change", () => {
       const n = Number(elProf.value);
@@ -2574,7 +2660,71 @@ async function criarTabuleiro(container, opcoes) {
     });
   }
 
+  /* ---- Casas estáveis ----
+     As 64 casas são criadas uma única vez e nunca mais saem do DOM: a troca de
+     lance só mexe em classe, src da peça e visibilidade. Sem innerHTML, nada
+     pisca (a peça não some por um quadro) e o overlay da animação continua
+     encontrando a casa de origem. */
+  const casasEl = {};          /* "a1" → <button class="sq"> */
+  let povDesenhado = null;
+
+  function montarCasas() {
+    const frag = document.createDocumentFragment();
+    for (let r = 0; r < 8; r++) {
+      for (let f = 0; f < 8; f++) {
+        const nome = COLUNAS[f] + (8 - r);
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "sq " + ((r + f) % 2 === 0 ? "l" : "d");
+        b.dataset.sq = nome;
+        b.dataset.pc = "";
+        b.setAttribute("aria-label", nome);
+        const img = document.createElement("img");
+        img.className = "pc off";
+        img.draggable = false;
+        img.decoding = "sync";
+        img.loading = "eager";
+        img.alt = "";
+        const dot = document.createElement("span");
+        dot.className = "dot off";
+        const cr = document.createElement("span");
+        cr.className = "cr off";
+        cr.textContent = String(8 - r);
+        const cf = document.createElement("span");
+        cf.className = "cf off";
+        cf.textContent = COLUNAS[f];
+        b.append(img, dot, cr, cf);
+        casasEl[nome] = b;
+        frag.appendChild(b);
+      }
+    }
+    bd.appendChild(frag);
+  }
+
+  /* A orientação muda a ordem visual das casas; só reordena quando o pov troca.
+     As coordenadas também acompanham (ficam sempre na borda esquerda e de baixo). */
+  function ordenarCasas() {
+    if (povDesenhado === st.pov) return;
+    povDesenhado = st.pov;
+    const nomes = [];
+    for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) nomes.push(COLUNAS[f] + (8 - r));
+    if (st.pov === "b") nomes.reverse();
+    const frag = document.createDocumentFragment();
+    nomes.forEach(n => frag.appendChild(casasEl[n]));
+    bd.appendChild(frag);
+    for (let f = 0; f < 8; f++) {
+      for (let rk = 1; rk <= 8; rk++) {
+        const el = casasEl[COLUNAS[f] + rk];
+        const esquerda = st.pov === "b" ? f === 7 : f === 0;
+        const baixo = st.pov === "b" ? rk === 8 : rk === 1;
+        el.querySelector(".cr").classList.toggle("off", !esquerda);
+        el.querySelector(".cf").classList.toggle("off", !baixo);
+      }
+    }
+  }
+
   function desenhar() {
+    ordenarCasas();
     const grade = st.jogo.board();
     const destinos = st.sel ? st.jogo.moves({square: st.sel, verbose: true}).map(m => m.to) : [];
     /* Casa do rei que está em xeque (fica com borda e brilho vermelhos). */
@@ -2588,26 +2738,37 @@ async function criarTabuleiro(container, opcoes) {
         }
       }
     }
-    const casas = [];
     for (let r = 0; r < 8; r++) {
       for (let f = 0; f < 8; f++) {
         const nome = COLUNAS[f] + (8 - r);
+        const el = casasEl[nome];
         const p = grade[r][f];
-        const cls = ["sq", (r + f) % 2 === 0 ? "l" : "d"];
-        if (nome === st.sel) cls.push("sel");
-        if (nome === reiEmXeque) cls.push("check");
-        if (st.ultimo && (nome === st.ultimo.from || nome === st.ultimo.to)) cls.push("last");
-        const alvo = destinos.indexOf(nome) >= 0;
-        if (alvo && p) cls.push("ocupada");
         const letra = p ? (p.color === "w" ? p.type.toUpperCase() : p.type) : "";
-        const peca = p ? pecaImg(letra) : "";
-        const ponto = alvo ? '<span class="dot"></span>' : "";
-        const coord = coordsCasa(f, 8 - r, st.pov);
-        casas.push(`<button type="button" class="${cls.join(" ")}" data-sq="${nome}" aria-label="${nome}">${peca}${ponto}${coord}</button>`);
+        const alvo = destinos.indexOf(nome) >= 0;
+        el.classList.toggle("sel", nome === st.sel);
+        el.classList.toggle("check", nome === reiEmXeque);
+        el.classList.toggle("last", !!(st.ultimo && (nome === st.ultimo.from || nome === st.ultimo.to)));
+        el.classList.toggle("ocupada", alvo && !!p);
+        const img = el.firstElementChild;
+        if (el.dataset.pc !== letra) {
+          el.dataset.pc = letra;
+          if (letra) {
+            img.src = "/static/img/pieces/" + PIECE_FILES[letra] + ".svg";
+            img.alt = PIECE_NOMES[letra];
+          }
+          img.classList.toggle("off", !letra);
+        }
+        /* A animação mexe no estilo da peça (fade da captura, peça escondida
+           enquanto o clone viaja); o redesenho devolve tudo ao normal. */
+        if (img.classList.contains("ghost") || img.style.visibility || img.style.opacity) {
+          img.classList.remove("ghost");
+          img.style.visibility = "";
+          img.style.opacity = "";
+          img.style.transition = "";
+        }
+        img.nextElementSibling.classList.toggle("off", !alvo);
       }
     }
-    if (st.pov === "b") casas.reverse();
-    bd.innerHTML = casas.join("");
   }
 
   /* ---- Animação em camada (overlay) ----
@@ -2670,18 +2831,18 @@ async function criarTabuleiro(container, opcoes) {
     if (cl) cl.el.classList.add("trail");
     else {
       const origem = bd.querySelector(`.sq[data-sq="${mv.from}"]`);
-      const img = origem ? origem.querySelector(".pc:not(.ghost)") : null;
+      const img = origem ? origem.querySelector(".pc:not(.ghost):not(.off)") : null;
       if (!img) { feito(); return; }
       cl = clonar(img, true);
     }
     /* Tira a seleção e os pontos de destino sem redesenhar. */
     bd.querySelectorAll(".sq.sel,.sq.ocupada").forEach(c => c.classList.remove("sel", "ocupada"));
-    bd.querySelectorAll(".sq .dot").forEach(p => p.remove());
+    bd.querySelectorAll(".sq .dot").forEach(p => p.classList.add("off"));
     /* Peça capturada: fade-out de 200 ms, continua no DOM até o fade acabar. */
     if (mv.captured) {
       const onde = mv.flags.indexOf("e") >= 0 ? mv.to[0] + mv.from[1] : mv.to;
       const casaCapt = bd.querySelector(`.sq[data-sq="${onde}"]`);
-      const alvo = casaCapt ? casaCapt.querySelector(".pc") : null;
+      const alvo = casaCapt ? casaCapt.querySelector(".pc:not(.off)") : null;
       if (alvo) {
         alvo.classList.add("ghost");
         alvo.style.transition = "opacity .2s ease";
@@ -2695,7 +2856,7 @@ async function criarTabuleiro(container, opcoes) {
       const deT = (mv.flags.indexOf("k") >= 0 ? "h" : "a") + fila;
       const paraT = (mv.flags.indexOf("k") >= 0 ? "f" : "d") + fila;
       const casaT = bd.querySelector(`.sq[data-sq="${deT}"]`);
-      const imgT = casaT ? casaT.querySelector(".pc:not(.ghost)") : null;
+      const imgT = casaT ? casaT.querySelector(".pc:not(.ghost):not(.off)") : null;
       const destinoT = cantoCasa(paraT);
       if (imgT && destinoT) {
         clT = clonar(imgT, false);
@@ -2945,7 +3106,7 @@ async function criarTabuleiro(container, opcoes) {
     if (p && p.color === st.jogo.turn()) {
       st.sel = nome;
       desenhar();
-      const img = bd.querySelector(`.sq[data-sq="${nome}"] .pc`);
+      const img = bd.querySelector(`.sq[data-sq="${nome}"] .pc:not(.off)`);
       /* O clone do arrasto também vai para o overlay: segue o cursor sem ser recortado. */
       st.drag = {de: nome, x: ev.clientX, y: ev.clientY, img, clone: img ? clonar(img, false) : null};
       try { bd.setPointerCapture(ev.pointerId); } catch (_e) { /* sem captura */ }
@@ -3077,6 +3238,7 @@ async function criarTabuleiro(container, opcoes) {
     somenteLeitura() { return soLeitura; }
   };
 
+  montarCasas();
   somSincronizar();
   if (o.sans && o.sans.length) api.carregarLinha(o.sans, st.base);
   else { desenhar(); atualizar(); }
@@ -4041,7 +4203,7 @@ const AN_BRIL_MIN = -300;  /* e não uma posição já perdida (evita contar "ia
 const AN_BRIL_GIRO = 150;  /* ganho mínimo para o lance virar "brilhante" */
 const AN_MISS_GIRO = 200;  /* oscilação que caracteriza oportunidade perdida */
 const analise = {
-  tb: null, sans: [], ucis: [], fens: [], cps: [], bests: [], prec: [], classes: [],
+  tb: null, sans: [], ucis: [], fens: [], cps: [], bests: [], prec: [], classes: [], tempos: [],
   pgn: "", id: "", url: "", brancas: "", pretas: "", chart: null,
   cancelado: false, rodando: false, auto: 0, req: 0, jogos: [], motorChamadas: 0
 };
@@ -4436,6 +4598,60 @@ function anPintarCards() {
   }).join("");
 }
 
+/* ---- Tempo gasto em cada lance ----
+   O chess.com grava no PGN, depois de cada lance, o relógio de quem acabou de
+   jogar: {[%clk 0:09:58.7]}. Lances seguidos são de jogadores diferentes, então
+   o tempo gasto no lance k é o relógio do MESMO jogador no lance anterior (k-2)
+   menos o relógio de agora, mais o incremento que o relógio já recebeu de volta.
+   No primeiro lance de cada cor o ponto de partida vem do cabeçalho TimeControl. */
+function anLerRelogios(pgn) {
+  const re = /\[%clk\s+(\d+):(\d+)(?::(\d+))?(?:\.\d+)?\s*\]/g;
+  const out = [];
+  let m = re.exec(String(pgn || ""));
+  while (m) {
+    out.push(m[3] === undefined
+      ? Number(m[1]) * 60 + Number(m[2])                               /* M:SS */
+      : Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]));       /* H:MM:SS */
+    m = re.exec(String(pgn || ""));
+  }
+  return out;
+}
+
+/* "600+5" → {inicial: 600, incremento: 5}. Partidas diárias ("1/86400") e
+   cabeçalhos ausentes devolvem null: aí não dá para calcular o primeiro lance. */
+function anLerControle(tc) {
+  const t = String(tc || "").trim();
+  const m = /^(\d+)(?:\+(\d+))?$/.exec(t);
+  if (!m) return null;
+  return {inicial: Number(m[1]), incremento: Number(m[2] || 0)};
+}
+
+function anCalcularTempos(pgn, cab, total) {
+  const clks = anLerRelogios(pgn);
+  if (clks.length < total) return [];          /* PGN sem %clk: lista fica sem tempos */
+  const tc = anLerControle(cab && cab.TimeControl);
+  const inc = tc ? tc.incremento : 0;
+  const tempos = [];
+  for (let k = 0; k < total; k++) {
+    const antes = k >= 2 ? clks[k - 2] : (tc ? tc.inicial : null);
+    if (antes === null || typeof clks[k] !== "number") { tempos.push(null); continue; }
+    /* No primeiro lance de cada cor o relógio ainda não recebeu incremento. */
+    const gasto = antes - clks[k] + (k >= 2 ? inc : 0);
+    tempos.push(gasto >= 0 ? gasto : 0);
+  }
+  return tempos;
+}
+
+function anFormatarTempo(seg) {
+  if (typeof seg !== "number") return "";
+  const s = Math.round(seg);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  if (h) return `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+  return `${m}:${String(r).padStart(2, "0")}`;
+}
+
 function anPintarLances() {
   const el = $("#an-moves");
   if (!el) return;
@@ -4453,8 +4669,10 @@ function anPintarLances() {
       const titulo = hipotese
         ? "Lance da variante (hipótese)"
         : (c ? `${c.rot}${acc === undefined ? "" : " · precisão " + acc.toFixed(1) + "%"}` : "");
+      const gasto = hipotese ? "" : anFormatarTempo(analise.tempos[k]);
+      const tempo = gasto ? ` <span class="tt">${escapeHtml(gasto)}</span>` : "";
       out += ` <button type="button" class="mv${hipotese ? " var" : c ? " " + c.cls : ""}${idx === k + 1 ? " atual" : ""}"
-        data-an-ply="${k + 1}" title="${escapeHtml(titulo)}">${anIcone(c)}${escapeHtml(sans[k])}</button>`;
+        data-an-ply="${k + 1}" title="${escapeHtml(titulo)}">${anIcone(c)}${escapeHtml(sans[k])}${tempo}</button>`;
     }
     out += "</span>";
   }
@@ -4511,7 +4729,13 @@ function anPintarGrafico() {
     data: {
       labels: dados.map((_, i) => (i === 0 ? "ini" : String(Math.ceil(i / 2)))),
       datasets: [{
-        data: dados, borderColor: "#d4a843", borderWidth: 2, pointRadius: 0,
+        data: dados, borderColor: "#d4a843", borderWidth: 2,
+        /* Bolinha dourada (a mesma cor de --gold) só no lance atual. */
+        pointRadius: dados.map(() => 0),
+        pointHoverRadius: 4,
+        pointBackgroundColor: "#d4a843",
+        pointBorderColor: "#1a1a1d",
+        pointBorderWidth: 2,
         fill: {target: {value: 0}, above: "rgba(242,242,244,.22)", below: "rgba(0,0,0,.45)"},
         tension: .2
       }]
@@ -4527,6 +4751,21 @@ function anPintarGrafico() {
       }
     }
   });
+  anPintarPontoGrafico();
+}
+
+/* Bolinha dourada no ponto do lance atual. Só troca o pointRadius do dataset e
+   atualiza sem animação: o gráfico não é recriado a cada lance. Numa variante a
+   bolinha fica no último lance real (o ponto em que a hipótese começou), porque
+   a linha hipotética não tem avaliação no gráfico. */
+function anPintarPontoGrafico() {
+  if (!analise.chart) return;
+  const ds = analise.chart.data.datasets[0];
+  if (!ds || !ds.data.length) return;
+  const idx = variante.ativa ? variante.base : (analise.tb ? analise.tb.estado.idx : 0);
+  const atual = Math.max(0, Math.min(idx, ds.data.length - 1));
+  ds.pointRadius = ds.data.map((_, i) => (i === atual ? 6 : 0));
+  analise.chart.update("none");
 }
 
 /* ---- Variante exploratória ----
@@ -4588,6 +4827,7 @@ function anSincronizar() {
     anPintarVariante();
     anPintarLances();
     anPintarIconeTabuleiro();
+    anPintarPontoGrafico();
     anAvaliarVariante();
     return;
   }
@@ -4596,6 +4836,7 @@ function anSincronizar() {
   anPintarLances();
   anPintarEval();
   anPintarIconeTabuleiro();
+  anPintarPontoGrafico();
 }
 
 function anCalcularPrecisoes() {
@@ -4687,6 +4928,7 @@ async function anAbrirPgn(pgn, url) {
   analise.bests = [];
   analise.ucis = [];
   analise.fens = [];
+  analise.tempos = anCalcularTempos(pgn, cab, sans.length);
   anSairDaVariante();
   anPararAuto();
   /* Limpa o resultado da partida anterior para não misturar números. */
@@ -4699,7 +4941,8 @@ async function anAbrirPgn(pgn, url) {
 
   if (!analise.tb) {
     analise.tb = await criarTabuleiro($("#an-board"), {
-      somenteLeitura: true, analise: false, aoMudar: () => anSincronizar()
+      somenteLeitura: true, analise: false, redimensionavel: true,
+      aoMudar: () => anSincronizar()
     });
   }
   if (!analise.tb) { anMsg("N&atilde;o foi poss&iacute;vel montar o tabuleiro.", true); return; }
@@ -4779,6 +5022,22 @@ async function anCarregarPartida(alvo) {
   }
 }
 
+/* Id numérico da partida dentro da URL do chess.com (.../game/live/12345678):
+   é o último bloco de dígitos. Sem dígitos (partidas diárias com uuid) devolve "". */
+function anIdDaUrl(valor) {
+  const nums = String(valor || "").match(/\d+/g);
+  return nums && nums.length ? nums[nums.length - 1] : "";
+}
+
+/* Abre a análise numa aba própria. A chamada sai de um clique do usuário, senão
+   o navegador bloqueia o window.open. Sem id numérico, analisa nesta mesma aba. */
+function anAbrirEmNovaAba(alvo) {
+  const id = anIdDaUrl(alvo);
+  if (!id) { anCarregarPartida(alvo); return; }
+  const aba = window.open("/analysis/" + id, "_blank", "noopener");
+  if (!aba) anCarregarPartida(alvo);   /* bloqueador de pop-up: segue aqui mesmo */
+}
+
 function anCancelar() {
   analise.cancelado = true;
   analise.req += 1;
@@ -4837,7 +5096,7 @@ function anLigarEventos() {
   view.dataset.pronto = "1";
   view.addEventListener("click", ev => {
     const jogo = ev.target.closest("[data-an-url]");
-    if (jogo) { anCarregarPartida(jogo.dataset.anUrl); return; }
+    if (jogo) { anAbrirEmNovaAba(jogo.dataset.anUrl); return; }
     const nav = ev.target.closest("[data-an-nav]");
     if (nav && analise.tb) {
       anPararAuto();
@@ -4914,12 +5173,33 @@ function anAnalisarCampo() {
     anMsg("ID inv&aacute;lido. Informe o n&uacute;mero da partida ou a URL completa.", true);
     return;
   }
-  anCarregarPartida(v);
+  anAbrirEmNovaAba(v);
 }
 
 window.chessAbrirAnalise = () => {
   anLigarEventos();
   if (!analise.jogos.length) anCarregarLista();
+};
+
+/* ---- Página /analysis/<id> ----
+   Mesma SPA servida pelo Flask, só que aberta direto na aba de análise: o
+   landing fica escondido (sem nenhuma alteração nele) e a partida já começa a
+   carregar. O usuário vem do localStorage, então recarregar não pede nada. */
+window.chessRotaAnalise = () => {
+  const m = /^\/analysis\/(\d{1,20})\/?$/.exec(location.pathname || "");
+  return m ? m[1] : "";
+};
+
+window.chessAnalisarId = async id => {
+  anLigarEventos();
+  const campo = $("#an-url");
+  if (campo) campo.value = id;
+  if (!user()) {
+    anMsg("Digite seu usu&aacute;rio do chess.com na barra de cima para carregar esta partida.", true);
+    return;
+  }
+  anCarregarLista();
+  await anCarregarPartida(id);
 };
 
 /* Chamado ao trocar de aba: só recarrega se o filtro global mudou desde o último load(). */
@@ -5130,6 +5410,16 @@ loadOpponents().catch(() => {}).then(() => load().catch(e => setStatus(e.message
   };
 
   document.getElementById("go-home").onclick = goHome;
+
+  /* ---- Aba de análise em janela própria (/analysis/<id>) ----
+     O #landing continua no HTML, só não aparece: a página entra direto no app,
+     na aba "Analisar Partida", com a partida pedida já carregando. */
+  const idAnalise = window.chessRotaAnalise ? window.chessRotaAnalise() : "";
+  if (idAnalise) {
+    mostrarApp();
+    if (window.chessShowView) window.chessShowView("analise");
+    if (window.chessAnalisarId) window.chessAnalisarId(idAnalise);
+  }
 })();
 </script>
 

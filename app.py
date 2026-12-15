@@ -82,6 +82,8 @@ VARIANT_TO_FAMILY = {
 def get_family(opening_name_str):
     return VARIANT_TO_FAMILY.get(opening_name_str, opening_name_str)
 USER_RE = re.compile(r"^[a-z0-9_-]{1,50}$")
+# Id de partida aceito pela página /analysis/<id>: só dígitos.
+ANALISE_ID_RE = re.compile(r"^[0-9]{1,20}$")
 TIME_CLASSES = ("all", "rapid", "blitz", "bullet", "daily")
 TERMINATION_LABELS = {
     "timeout": "Tempo esgotado",
@@ -446,6 +448,19 @@ def index():
         if os.path.exists(os.path.join(folder, "index.html")):
             return send_from_directory(folder, "index.html")
     return "index.html não encontrado: coloque-o na pasta static, ao lado do app.py.", 404
+
+
+@app.get("/analysis/<game_id>")
+def analysis_page(game_id):
+    """Mesma página de `/`, aberta numa aba só para analisar uma partida.
+
+    O id vem da URL do chess.com (.../game/live/12345678) e precisa ser
+    numérico; a página decide sozinha o que fazer quando ele não existe no
+    histórico do jogador.
+    """
+    if not ANALISE_ID_RE.match(game_id):
+        return jsonify(error="Id de partida inválido. Use só números."), 400
+    return index()
 
 
 @app.get("/api/opponents")
