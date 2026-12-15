@@ -703,6 +703,7 @@ def api_data():
             "date": r["end_time"], "time_class": r["time_class"], "color": r["color"],
             "result": r["result"], "code": r["code"], "rating": r["rating"],
             "opponent": r["opponent"], "opening": r["opening"],
+            "url": r["url"],
         } for r in rows],
         series=series,
         openings=sorted(openings, key=lambda o: -o["n"]),
@@ -908,6 +909,127 @@ def api_player_stats():
         },
         best_wins=best_wins,
     )
+
+
+#: Caracteres aceitos numa URL/ID de partida vindos do cliente.
+JOGO_RE = re.compile(r"^[A-Za-z0-9\-/:._]{1,200}$")
+#: Último segmento de uma URL do chess.com (id numérico) ou um UUID.
+JOGO_ID_RE = re.compile(r"^[0-9]{3,20}$|^[0-9a-fA-F-]{20,40}$")
+#: Cache em memória dos arquivos mensais: (user, ano, mes) -> (timestamp, lista).
+_ARQUIVO_CACHE = {}
+ARQUIVO_TTL = 600
+ARQUIVOS_FALLBACK = 3
+
+
+def _arquivo_mes(user, ano, mes):
+    """Devolve a lista de partidas do mês, usando cache em memória (TTL curto)."""
+    chave = (user, ano, mes)
+    agora = time.time()
+    em_cache = _ARQUIVO_CACHE.get(chave)
+    if em_cache and agora - em_cache[0] < ARQUIVO_TTL:
+        return em_cache[1]
+    r = get(
+        f"https://api.chess.com/pub/player/{user}/games/{ano:04d}/{mes:02d}",
+        timeout=30,
+    )
+    if r is None or r.status_code == 404:
+        jogos = []
+    elif r.status_code != 200:
+        raise ChessAPIError(f"http {r.status_code}")
+    else:
+        dados = r.json()
+        jogos = dados.get("games") or []
+        if not isinstance(jogos, list):
+            jogos = []
+    _ARQUIVO_CACHE[chave] = (agora, jogos)
+    return jogos
+
+
+def _casa_com(game, alvo_url, alvo_id):
+    """Diz se a partida do arquivo mensal corresponde à URL ou ao ID pedido."""
+    if not isinstance(game, dict):
+        return False
+    url = (game.get("url") or "").rstrip("/")
+    if alvo_url and url == alvo_url:
+        return True
+    if alvo_id:
+        if (game.get("uuid") or "").lower() == alvo_id.lower():
+            return True
+        if url and url.rsplit("/", 1)[-1] == alvo_id:
+            return True
+    return False
+
+
+@app.get("/api/game-pgn")
+def api_game_pgn():
+    """Devolve o PGN de uma partida, procurando-a no arquivo mensal do jogador."""
+    user = request.args.get("user", "").strip().lower()
+    invalido = usuario_invalido(user)
+    if invalido:
+        return invalido
+
+    bruto = (request.args.get("url") or request.args.get("game") or "").strip()
+    if not bruto:
+        return jsonify(error="Informe a url ou o id da partida."), 400
+    if not JOGO_RE.match(bruto):
+        return jsonify(error="Partida inválida. Informe uma URL ou id do chess.com."), 400
+
+    alvo_url = ""
+    alvo_id = ""
+    if bruto.lower().startswith(("http://", "https://")):
+        if "chess.com/" not in bruto.lower():
+            return jsonify(error="Informe uma URL de partida do chess.com."), 400
+        alvo_url = bruto.rstrip("/")
+        alvo_id = alvo_url.rsplit("/", 1)[-1]
+        if not JOGO_ID_RE.match(alvo_id):
+            alvo_id = ""
+    else:
+        alvo_id = bruto.strip("/").rsplit("/", 1)[-1]
+        if not JOGO_ID_RE.match(alvo_id):
+            return jsonify(error="Partida inválida. Informe uma URL ou id do chess.com."), 400
+
+    meses = []
+    with db() as c:
+        if alvo_url:
+            linha = c.execute(
+                "SELECT end_time FROM games WHERE user=? AND url=?", (user, alvo_url)
+            ).fetchone()
+        else:
+            linha = c.execute(
+                "SELECT end_time FROM games WHERE user=? AND url LIKE ?",
+                (user, f"%/{alvo_id}"),
+            ).fetchone()
+    if linha and linha["end_time"]:
+        dt = datetime.fromtimestamp(linha["end_time"], UTC)
+        meses.append((dt.year, dt.month))
+
+    try:
+        if not meses:
+            r = get(f"https://api.chess.com/pub/player/{user}/games/archives", timeout=30)
+            if r is None or r.status_code == 404:
+                return jsonify(error="Usuário não encontrado no chess.com."), 404
+            if r.status_code != 200:
+                return jsonify(error="Falha ao falar com o chess.com. Tente novamente."), 502
+            for link in (r.json().get("archives") or [])[-ARQUIVOS_FALLBACK:][::-1]:
+                partes = str(link).rstrip("/").split("/")
+                if len(partes) >= 2 and partes[-1].isdigit() and partes[-2].isdigit():
+                    meses.append((int(partes[-2]), int(partes[-1])))
+
+        for ano, mes in meses:
+            for game in _arquivo_mes(user, ano, mes):
+                if _casa_com(game, alvo_url, alvo_id):
+                    pgn = game.get("pgn")
+                    if not pgn:
+                        return jsonify(error="Esta partida não tem PGN disponível."), 404
+                    return jsonify(pgn=pgn, url=(game.get("url") or alvo_url))
+    except ChessAPIError:
+        return jsonify(error="Resposta inválida do chess.com."), 502
+    except requests.exceptions.JSONDecodeError:
+        return jsonify(error="Resposta inválida do chess.com."), 502
+    except requests.RequestException:
+        return jsonify(error="Falha ao falar com o chess.com. Tente novamente."), 502
+
+    return jsonify(error="Partida não encontrada no histórico deste usuário."), 404
 
 
 @app.errorhandler(HTTPException)

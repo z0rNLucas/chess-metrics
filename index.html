@@ -612,7 +612,7 @@ img.mod-ico{object-fit:cover;background:var(--surface-2);transition:transform .2
 .chessboard{
   /* As 8 linhas precisam ser explícitas: sem elas as linhas com peças ficam mais altas. */
   display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);
-  width:min(500px,100%);aspect-ratio:1;
+  width:min(540px,100%);aspect-ratio:1;
   border-radius:6px;overflow:hidden;box-shadow:var(--shadow-lift);touch-action:none;
 }
 .chessboard:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
@@ -653,23 +653,25 @@ img.mod-ico{object-fit:cover;background:var(--surface-2);transition:transform .2
 @media(max-width:1100px){.study-board-wrap{grid-template-columns:1fr}}
 
 /* ---------- Componente de tabuleiro (criarTabuleiro) ---------- */
-.tb{display:grid;grid-template-columns:minmax(250px,auto) minmax(220px,1fr);gap:20px;align-items:start}
-.tb-main{display:flex;gap:10px;align-items:stretch}
-.tb-board-wrap{position:relative;width:min(500px,100%)}
+/* Tabuleiro e painel centralizados lado a lado, sem vão sobrando à direita. */
+.tb{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:24px}
+.tb-main{display:flex;gap:10px;align-items:stretch;flex:0 1 auto;min-width:0;max-width:100%}
+.tb-side{flex:0 1 360px;max-width:100%}
+.tb-board-wrap{position:relative;width:540px;max-width:100%}
 .evalwrap{display:flex;flex-direction:column;align-items:center;gap:6px;flex:0 0 22px}
 .evalbar{position:relative;flex:1;width:16px;border-radius:999px;overflow:hidden;background:#17171a;border:1px solid var(--line)}
 .evalbar i{position:absolute;left:0;right:0;bottom:0;height:50%;background:linear-gradient(180deg,#f2f2f4,#d9d9de);transition:height .3s var(--ease)}
 .eb-val{font-size:.72rem;font-weight:700;color:var(--text-2);font-variant-numeric:tabular-nums}
 .tb-nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
-.tb-nav button{padding:6px 11px;font-size:.9rem;line-height:1}
+.tb-nav button{min-width:44px;min-height:40px;padding:6px 11px;font-size:.9rem;line-height:1}
 .tb-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .tb-acoes button{font-size:.83rem;padding:7px 12px}
-.tb-moves{align-content:flex-start}
-.tb-moves .mv{padding:1px 5px;border:0;border-radius:5px;background:transparent;color:var(--text);font-weight:600;font-size:.9rem}
+.tb-moves{align-content:flex-start;font-size:16px;line-height:1.8;max-height:230px}
+.tb-moves .mv{padding:1px 5px;border:0;border-radius:5px;background:transparent;color:var(--text);font-weight:600;font-size:16px;line-height:1.8}
 .tb-moves .mv:hover{background:var(--surface-hover)}
 .tb-moves .mv.atual{background:var(--gold-soft);color:var(--gold)}
 .tb-eng{display:flex;flex-direction:column;gap:6px}
-.eng-line{display:grid;grid-template-columns:54px 52px 1fr;align-items:center;gap:10px;padding:7px 10px;text-align:left;font-size:.84rem;background:var(--glass-2);border:1px solid var(--line);border-radius:var(--radius-sm)}
+.eng-line{display:grid;grid-template-columns:62px 56px 1fr;align-items:center;gap:10px;padding:12px 14px;text-align:left;font-size:15px;background:var(--glass-2);border:1px solid var(--line);border-radius:var(--radius-sm)}
 .eng-line:hover{border-color:rgba(212,168,67,.4);background:var(--surface-hover)}
 .eng-line .el-san{font-weight:700}
 .eng-line .el-ev{font-variant-numeric:tabular-nums;color:var(--gold);font-weight:700}
@@ -677,6 +679,11 @@ img.mod-ico{object-fit:cover;background:var(--surface-2);transition:transform .2
 .tb .pc{transition:none}
 .tb .pc.arrasto{z-index:6;pointer-events:none;will-change:transform}
 .tb .pc.ghost{position:absolute;inset:0;z-index:0;transition:opacity .2s ease}
+/* Camada acima das casas: a peça em trânsito vive aqui, então nunca é recortada
+   pelo overflow:hidden da casa nem removida pelo redesenho do tabuleiro. */
+.anim-overlay{position:absolute;inset:0;z-index:50;pointer-events:none;overflow:visible}
+.anim-pc{position:absolute;display:block;object-fit:contain;pointer-events:none;user-select:none;will-change:transform}
+.anim-pc.trail{filter:drop-shadow(0 0 8px rgba(212,168,67,.5))}
 .promo-pop{
   position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;
   display:flex;gap:6px;padding:8px;border-radius:14px;
@@ -685,12 +692,57 @@ img.mod-ico{object-fit:cover;background:var(--surface-2);transition:transform .2
 .promo-pop button{width:46px;height:46px;padding:4px;border-radius:10px;background:var(--glass-2);border:1px solid var(--line)}
 .promo-pop button:hover{border-color:var(--gold);background:var(--gold-soft)}
 .tb-aviso{font-size:.84rem;color:var(--text-3)}
+/* Botão de som no canto do tabuleiro */
+.tb-topo{display:flex;justify-content:flex-end;margin-bottom:4px}
+.tb-som{padding:2px 7px;font-size:1rem;line-height:1.4;background:var(--glass-2);border:1px solid var(--line);border-radius:var(--radius-sm)}
+.tb-som:hover{border-color:rgba(212,168,67,.45);background:var(--gold-soft)}
+/* Rei em xeque e avisos sobrepostos ao tabuleiro */
+.sq.check{box-shadow:inset 0 0 0 3px rgba(192,57,43,.9),0 0 24px rgba(192,57,43,.6)}
+.tb-flash{
+  position:absolute;left:0;right:0;top:0;bottom:0;z-index:7;pointer-events:none;
+  display:flex;align-items:center;justify-content:center;animation:flashIn .18s ease;
+}
+.tb-flash span{
+  font-weight:800;letter-spacing:.14em;color:#e74c3c;
+  text-shadow:0 2px 16px rgba(0,0,0,.8),0 0 2px rgba(0,0,0,.9);font-size:1.15rem;
+}
+.tb-flash.grande{pointer-events:auto;cursor:pointer}
+.tb-flash.grande span{font-size:clamp(1.9rem,6vw,3rem)}
+.tb-flash.saindo{animation:flashOut .3s ease forwards}
+@keyframes flashIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+@keyframes flashOut{to{opacity:0}}
 /* ---------- Desafios (puzzles) ---------- */
 .dz-campo{display:flex;align-items:center;gap:7px;font-size:.84rem;color:var(--text-3)}
 #desafio-msg{margin:10px 0 14px}
 #desafio-msg.certo{color:var(--gold)}
 #desafio-msg.errado{color:#e08b7a}
 #desafio-info{margin-bottom:12px}
+.dz-barra{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.dz-arena{display:flex;align-items:flex-start;gap:18px}
+#desafio-board{flex:1 1 auto;min-width:0}
+.dz-lista{display:flex;flex-direction:column;gap:6px;flex:0 0 58px;margin:0;padding:0;list-style:none;max-height:540px;overflow:auto}
+.dz-item{
+  display:flex;align-items:center;justify-content:center;gap:4px;width:100%;
+  padding:7px 4px;font-size:.82rem;font-weight:700;border-radius:var(--radius-sm);
+  background:var(--glass-2);border:1px solid var(--line);color:var(--text-2);
+}
+.dz-item.ok{border-color:rgba(104,186,118,.65);color:#7fcf92;background:rgba(104,186,118,.12)}
+.dz-item.x{border-color:rgba(214,96,77,.65);color:#e08b7a;background:rgba(214,96,77,.12)}
+.dz-item.atual{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.dz-rush{margin-top:4px}
+.rush-topo{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.rush-hud{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:8px}
+.rush-tempo{font-size:2.2rem;font-weight:800;font-variant-numeric:tabular-nums;color:var(--gold);line-height:1.1}
+.rush-tempo.urgente{color:#e08b7a}
+.rush-vidas{font-size:1.2rem;letter-spacing:3px;color:#e04f4f}
+#rush-resultado{margin-top:14px;padding:14px 16px;border-radius:var(--radius-lg);background:var(--glass-2);border:1px solid var(--line)}
+#rush-resultado h4{margin:0 0 8px;font-size:1rem}
+#rush-resultado .novo{color:var(--gold);font-weight:700}
+@media(max-width:600px){
+  .dz-arena{flex-direction:column}
+  .dz-lista{flex:0 0 auto;flex-direction:row;flex-wrap:wrap;max-height:none;width:100%}
+  .dz-item{width:auto;min-width:42px}
+}
 .sq.certo::after{content:"";position:absolute;inset:0;z-index:2;background:rgba(104,186,118,.45);pointer-events:none}
 .sq.errado::after{content:"";position:absolute;inset:0;z-index:2;background:rgba(214,96,77,.45);pointer-events:none}
 .sq.dica::after{content:"";position:absolute;inset:0;z-index:2;box-shadow:inset 0 0 0 4px var(--gold);pointer-events:none}
@@ -702,8 +754,126 @@ img.mod-ico{object-fit:cover;background:var(--surface-2);transition:transform .2
   .tb .pc,.tb .pc.ghost,.evalbar i{transition:none !important}
 }
 @media(max-width:820px){
-  .tb{grid-template-columns:1fr}
+  .tb{flex-direction:column;align-items:center}
+  .tb-main,.tb-side{width:100%;flex:1 1 auto}
   .tb-board-wrap{width:100%}
+}
+
+/* ---------- Analisar Partida ---------- */
+.tb.so-leitura .sq{cursor:default}
+.an-topo{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.an-campo{flex:1 1 320px;flex-direction:column;align-items:flex-start;gap:5px}
+.an-campo input{
+  width:100%;padding:8px 10px;font-size:.9rem;color:var(--text-1);
+  background:var(--glass-2);border:1px solid var(--line);border-radius:var(--radius-sm);
+}
+.an-h3{margin:18px 0 8px;font-size:.95rem}
+.an-lista{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.an-jogo{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%;text-align:left;
+  padding:9px 12px;border-radius:var(--radius-sm);background:var(--glass-2);
+  border:1px solid var(--line);color:var(--text-2);font-size:.85rem;
+}
+.an-jogo:hover{border-color:var(--gold);background:var(--glass-3,rgba(255,255,255,.06))}
+.an-jogo .res{font-weight:800;min-width:16px}
+.an-jogo .res.v{color:#7fcf92}
+.an-jogo .res.d{color:#e08b7a}
+.an-jogo .res.e{color:var(--text-3)}
+.an-jogo .op{font-weight:700;color:var(--text-1)}
+.an-jogo .ab{flex:1 1 180px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-3)}
+.an-jogo .dt,.an-jogo .tcl{color:var(--text-3);white-space:nowrap}
+.an-prog{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 14px}
+.an-prog-barra{flex:1 1 180px;height:8px;border-radius:999px;background:#17171a;border:1px solid var(--line);overflow:hidden}
+.an-prog-barra i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),#e8cd8a);transition:width .25s var(--ease)}
+.an-cards{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.an-card{
+  display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:var(--radius-lg);
+  background:var(--glass-2);border:1px solid var(--line);
+}
+.an-donut{
+  position:relative;width:74px;height:74px;border-radius:50%;flex:0 0 74px;
+  background:conic-gradient(var(--an-cor) calc(var(--an-pct) * 1%),rgba(255,255,255,.08) 0);
+}
+.an-donut::after{
+  content:"";position:absolute;inset:8px;border-radius:50%;background:var(--bg-2);
+}
+.an-donut span{
+  position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;
+  font-size:.92rem;font-weight:800;color:var(--text-1);
+}
+.an-card .rot{font-size:.8rem;color:var(--text-3);display:block}
+.an-card .nome{font-size:1rem;font-weight:700;color:var(--text-1)}
+.an-arena{display:flex;align-items:flex-start;gap:16px}
+.an-evalwrap{display:flex;flex-direction:column;align-items:center;gap:6px;flex:0 0 22px;align-self:stretch;min-height:300px}
+.an-board-col{flex:1 1 auto;min-width:0}
+.an-nav{margin:12px 0 0}
+.an-side{flex:0 0 240px;min-width:0}
+.an-side h3{margin:0 0 8px;font-size:.95rem}
+.an-moves{max-height:460px;overflow:auto}
+.an-moves .mv{border-left:3px solid transparent;display:inline-flex;align-items:center;gap:4px}
+.an-moves .mv.c-book{color:#a88865;border-left-color:#a88865}
+.an-moves .mv.c-bril{color:#1baca6;border-left-color:#1baca6}
+.an-moves .mv.c-best{color:#96bc4b;border-left-color:#96bc4b}
+.an-moves .mv.c-great{color:#5b8fb0;border-left-color:#5b8fb0}
+.an-moves .mv.c-excel{color:#81b64c;border-left-color:#81b64c}
+.an-moves .mv.c-good{color:#8fa37f;border-left-color:#8fa37f}
+.an-moves .mv.c-impr{color:#f7c631;border-left-color:#f7c631}
+.an-moves .mv.c-miss{color:#e06666;border-left-color:#e06666}
+.an-moves .mv.c-erro{color:#e68a2e;border-left-color:#e68a2e}
+.an-moves .mv.c-grave{color:#ca3431;border-left-color:#ca3431}
+.an-moves .mv.var{color:#9aa7c7;border-left-color:#5b6b8f;font-style:italic}
+
+/* Ícones de classificação (estilo chess.com): círculo colorido com o símbolo. */
+.ic{
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+  width:14px;height:14px;border-radius:50%;font-size:9px;line-height:1;
+  font-weight:800;color:#fff;font-style:normal;
+}
+.ic.ic-book{background:#a88865;font-size:8px}
+.ic.ic-bril{background:#1baca6}
+.ic.ic-best{background:#96bc4b}
+.ic.ic-great{background:#5b8fb0}
+.ic.ic-excel{background:#81b64c}
+.ic.ic-good{background:#8fa37f}
+.ic.ic-impr{background:#f7c631;color:#2a2200}
+.ic.ic-miss{background:#e06666}
+.ic.ic-erro{background:#e68a2e}
+.ic.ic-grave{background:#ca3431}
+.an-ic-board{
+  position:absolute;right:2px;top:2px;z-index:6;width:20px;height:20px;font-size:11px;
+  box-shadow:0 1px 4px rgba(0,0,0,.5);transform-origin:center;
+  animation:an-ic-in .2s var(--ease,ease) both;
+}
+@keyframes an-ic-in{from{transform:scale(0)}to{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.an-ic-board{animation:none}}
+#an-board .sq{position:relative;overflow:visible}
+.an-legenda{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:10px;font-size:.74rem;color:var(--text-3)}
+.an-legenda span{display:inline-flex;align-items:center;gap:5px}
+.an-prof{display:flex;align-items:center;gap:6px;font-size:.82rem;color:var(--text-3)}
+.an-prof select{
+  padding:7px 8px;font-size:.85rem;color:var(--text-1);background:var(--glass-2);
+  border:1px solid var(--line);border-radius:var(--radius-sm);
+}
+.an-var{
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px;
+  padding:9px 12px;border-radius:var(--radius-sm);font-size:.85rem;color:#cfd8ef;
+  background:rgba(91,143,176,.12);border:1px solid rgba(91,143,176,.45);
+}
+.an-var b{color:#9ec5de}
+.an-grafico{margin-top:18px;height:170px}
+#an-board .tb-side{display:none}
+#an-board .tb-main{width:100%}
+@media(max-width:900px){
+  .an-arena{flex-wrap:wrap}
+  .an-side{flex:1 1 100%}
+  .an-moves{max-height:220px}
+}
+@media(max-width:600px){
+  .an-arena{gap:10px}
+  .an-evalwrap{flex:0 0 14px;min-height:240px}
+  .an-evalwrap .evalbar{width:12px}
+  .an-cards{gap:10px}
+  .an-card{flex:1 1 100%}
 }
 
 /* ---------- Responsive ---------- */
@@ -825,6 +995,7 @@ img.mod-ico{object-fit:cover;background:var(--surface-2);transition:transform .2
     <button class="tab" role="tab" aria-selected="false" data-view="estudo">Estudo &amp; Treino</button>
     <button class="tab" role="tab" aria-selected="false" data-view="tabuleiro">Tabuleiro</button>
     <button class="tab" role="tab" aria-selected="false" data-view="desafios">Desafios</button>
+    <button class="tab" role="tab" aria-selected="false" data-view="analise">Analisar Partida</button>
   </div>
 
   <!-- ===== Filtro global: vale para todas as abas ===== -->
@@ -1037,11 +1208,104 @@ img.mod-ico{object-fit:cover;background:var(--surface-2);transition:transform .2
         <span class="spacer"></span>
         <span class="hint" id="desafio-placar">0 resolvidos de 0 tentados</span>
       </div>
-      <p class="bd-status" id="desafio-msg" role="status" aria-live="polite">Escolha a dificuldade e clique em <b>Pr&oacute;ximo desafio</b>.</p>
-      <div id="desafio-board"></div>
-      <div class="tb-acoes" id="desafio-acoes">
-        <button type="button" id="desafio-novo">Pr&oacute;ximo desafio</button>
-        <button type="button" id="desafio-dica" disabled>Mostrar dica</button>
+      <div class="dz-barra">
+        <button type="button" id="rush-abrir">Corrida de Desafios</button>
+        <span class="hint" id="rush-recorde">Sem recorde ainda</span>
+      </div>
+      <div id="desafio-normal">
+        <p class="bd-status" id="desafio-msg" role="status" aria-live="polite">Escolha a dificuldade e clique em <b>Pr&oacute;ximo desafio</b>.</p>
+        <div class="dz-arena">
+          <div id="desafio-board"></div>
+          <ol class="dz-lista" id="desafio-lista" aria-label="Puzzles desta sess&atilde;o"></ol>
+        </div>
+        <div class="tb-acoes" id="desafio-acoes">
+          <button type="button" id="desafio-novo">Pr&oacute;ximo desafio</button>
+          <button type="button" id="desafio-dica" disabled>Mostrar dica</button>
+          <button type="button" id="desafio-voltar" hidden>Voltar ao atual</button>
+        </div>
+      </div>
+      <!-- Corrida de Desafios: modo por tempo (nada a ver com o Puzzle Rush do perfil) -->
+      <div id="rush-painel" class="dz-rush" hidden>
+        <div class="rush-topo">
+          <strong>Corrida de Desafios</strong>
+          <label class="dz-campo">Dura&ccedil;&atilde;o
+            <select id="rush-dur" aria-label="Dura&ccedil;&atilde;o da corrida">
+              <option value="3" selected>3 min</option>
+              <option value="5">5 min</option>
+            </select>
+          </label>
+          <button type="button" id="rush-start">Come&ccedil;ar</button>
+          <button type="button" id="rush-fechar">Sair da corrida</button>
+        </div>
+        <div class="rush-hud">
+          <span class="rush-tempo" id="rush-tempo" role="timer" aria-live="off">03:00</span>
+          <span class="rush-vidas" id="rush-vidas" aria-label="3 vidas restantes">&#10084;&#10084;&#10084;</span>
+          <span class="hint" id="rush-info">rating 600 &middot; 0 resolvidos</span>
+        </div>
+        <p class="bd-status" id="rush-msg" role="status" aria-live="polite">Escolha a dura&ccedil;&atilde;o e clique em <b>Come&ccedil;ar</b>.</p>
+        <div id="rush-board"></div>
+        <div id="rush-resultado" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== ANALISAR PARTIDA ===================== -->
+  <section class="view" id="view-analise" role="tabpanel" aria-label="Analisar Partida" hidden>
+    <div class="box">
+      <h2>Analisar Partida <span class="hint">precis&atilde;o e classifica&ccedil;&atilde;o de lances pelo Stockfish</span></h2>
+      <div class="an-topo">
+        <label class="dz-campo an-campo">Cole uma URL ou ID de partida do chess.com
+          <input type="text" id="an-url" placeholder="https://www.chess.com/game/live/123456789"
+            autocomplete="off" spellcheck="false">
+        </label>
+        <button type="button" id="an-ir">Analisar</button>
+        <label class="an-prof">Profundidade
+          <select id="an-prof" aria-label="Profundidade da an&aacute;lise">
+            <option value="12">12 &middot; r&aacute;pida</option>
+            <option value="16">16</option>
+            <option value="18" selected>18 &middot; precisa</option>
+          </select>
+        </label>
+      </div>
+      <p class="bd-status" id="an-msg" role="status" aria-live="polite">Escolha uma partida recente ou cole uma URL.</p>
+      <h3 class="an-h3">Suas 10 partidas mais recentes</h3>
+      <ol class="an-lista" id="an-lista" aria-label="Partidas recentes"></ol>
+      <div id="an-painel" hidden>
+        <div class="an-prog" id="an-prog" hidden>
+          <div class="an-prog-barra"><i id="an-prog-i"></i></div>
+          <span class="hint" id="an-prog-txt">Analisando lance 0 de 0</span>
+          <button type="button" id="an-cancelar">Cancelar</button>
+        </div>
+        <div class="an-var" id="an-var" hidden>
+          <b>Variante (hip&oacute;tese)</b>
+          <span class="hint" id="an-var-txt">Lances de teste &middot; a an&aacute;lise da partida continua intacta.</span>
+          <button type="button" id="an-var-voltar">Voltar ao lance real</button>
+        </div>
+        <div class="an-cards" id="an-cards"></div>
+        <div class="an-arena">
+          <div class="an-evalwrap">
+            <div class="evalbar" role="img" aria-label="Avalia&ccedil;&atilde;o da posi&ccedil;&atilde;o (vis&atilde;o das brancas)"><i id="an-eval-i"></i></div>
+            <span class="eb-val" id="an-eval-v">&hellip;</span>
+          </div>
+          <div class="an-board-col">
+            <div id="an-board"><p class="ph-empty">Carregando tabuleiro&hellip;</p></div>
+            <div class="tb-nav an-nav">
+              <button type="button" data-an-nav="inicio" aria-label="In&iacute;cio">&#9198;</button>
+              <button type="button" data-an-nav="anterior" aria-label="Lance anterior">&#9664;</button>
+              <button type="button" data-an-nav="proximo" aria-label="Pr&oacute;ximo lance">&#9654;</button>
+              <button type="button" data-an-nav="fim" aria-label="Fim">&#9197;</button>
+              <button type="button" id="an-play" aria-label="Reproduzir lances">&#9654;&#9654;</button>
+            </div>
+          </div>
+          <div class="an-side">
+            <h3>Lances</h3>
+            <div class="bd-moves an-moves" id="an-moves"></div>
+            <div class="an-legenda" id="an-legenda" aria-label="Legenda das classifica&ccedil;&otilde;es"></div>
+          </div>
+        </div>
+        <div class="an-grafico">
+          <canvas id="an-chart" height="150" aria-label="Gr&aacute;fico de avalia&ccedil;&atilde;o"></canvas>
+        </div>
       </div>
     </div>
   </section>
@@ -1521,7 +1785,9 @@ const COLUNAS = "abcdefgh";
 function pecaImg(ch) {
   const arq = PIECE_FILES[ch];
   if (!arq) return "";
-  return `<img class="pc" src="/static/img/pieces/${arq}.svg" alt="${escapeHtml(PIECE_NOMES[ch])}" draggable="false" loading="lazy">`;
+  /* eager + decoding sync: com "lazy" a imagem recriada a cada lance podia ficar um
+     quadro sem pintar (naturalWidth 0), dando a impressão de que a peça sumiu. */
+  return `<img class="pc" src="/static/img/pieces/${arq}.svg" alt="${escapeHtml(PIECE_NOMES[ch])}" draggable="false" loading="eager" decoding="sync">`;
 }
 
 /* Coordenadas estilo chess.com: números na coluna "a", letras na fileira 1. */
@@ -2104,6 +2370,112 @@ async function motorAnalisar(fen, aoReceber) {
 const PECAS_SAN = {q: "Dama", r: "Torre", b: "Bispo", n: "Cavalo"};
 const movimentoReduzido = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/* ---- Sons do tabuleiro: arquivos reais do Lichess (lila), servidos por CDN ----
+   Set usado: public/sound/sfx — autor Enigmahack, licença AGPLv3+ (tabela de
+   exceções LIVRES do COPYING.md do lila). O set "standard" NÃO é usado: o mesmo
+   COPYING lista "The other sounds in public/sound" em "Exceptions (non-free)",
+   sem licença livre declarada. Nenhum arquivo é baixado para o projeto.
+   Eventos → arquivo: lance→Move, captura→Capture, xeque→Check, mate→Victory,
+   ilegal→Berserk, certo→GenericNotify, erro→Defeat, tique→LowTime.
+   Obs.: sfx/Error.mp3 (e o de todos os sets livres) é só um link simbólico para
+   standard/Error.mp3, que é não-livre; por isso o lance ilegal usa Berserk, que é
+   um arquivo real do próprio set sfx. */
+/* CDN: jsDelivr serve o mesmo repositório com Content-Type de áudio correto.
+   O raw.githubusercontent devolve alguns arquivos como text/plain + nosniff, e aí
+   o navegador bloqueia o áudio (ERR_BLOCKED_BY_ORB). */
+const SOM_BASE = "https://cdn.jsdelivr.net/gh/lichess-org/lila@master/public/sound/sfx/";
+const SOM_ARQ = {
+  lance: "Move", captura: "Capture", xeque: "Check", mate: "Victory",
+  ilegal: "Berserk", certo: "GenericNotify", erro: "Defeat", tique: "LowTime"
+};
+const SOM_VOL = 0.6;
+const som = {ligado: true, carregado: false, liberado: false, audios: {}, formato: {}, toques: 0, avisou: false};
+try { som.ligado = localStorage.getItem("chess_som") !== "off"; } catch (_e) { som.ligado = true; }
+
+function somAviso() {
+  if (som.avisou) return;
+  som.avisou = true;
+  console.warn("Sons indisponíveis (mp3 e ogg falharam); o app segue sem áudio.");
+}
+
+/* Pré-carrega um Audio por evento. mp3 primeiro; se falhar, cai para ogg. */
+function somCarregar() {
+  if (som.carregado) return;
+  som.carregado = true;
+  let mp3 = true;
+  try { mp3 = !!new Audio().canPlayType("audio/mpeg"); } catch (_e) { mp3 = false; }
+  Object.keys(SOM_ARQ).forEach(nome => {
+    const base = SOM_BASE + SOM_ARQ[nome];
+    try {
+      const a = new Audio();
+      a.preload = "auto";
+      a.volume = SOM_VOL;
+      som.formato[nome] = mp3 ? "mp3" : "ogg";
+      a.addEventListener("error", () => {
+        if (som.formato[nome] === "ogg") { somAviso(); return; }
+        som.formato[nome] = "ogg";                 /* fallback por som */
+        a.src = base + ".ogg";
+        a.load();
+      });
+      a.src = base + "." + som.formato[nome];
+      a.load();
+      som.audios[nome] = a;
+    } catch (_e) { somAviso(); }
+  });
+}
+
+/* Política de autoplay: libera o áudio no primeiro gesto do usuário. */
+function somLiberar() {
+  if (som.liberado) return;
+  som.liberado = true;
+  somCarregar();
+  const a = som.audios.lance;
+  if (!a) return;
+  try {
+    const c = a.cloneNode(true);
+    c.volume = 0;
+    const p = c.play();
+    if (p && p.then) p.then(() => c.pause()).catch(() => { /* só será liberado no próximo gesto */ });
+    else c.pause();
+  } catch (_e) { /* áudio opcional */ }
+}
+
+function tocarSom(nome) {
+  if (!som.ligado) return;
+  somCarregar();
+  const a = som.audios[nome];
+  if (!a) return;
+  try {
+    /* Clone por toque: duas capturas seguidas tocam as duas, sem cortar. */
+    const c = a.cloneNode(true);
+    c.volume = SOM_VOL;
+    som.toques += 1;
+    const p = c.play();
+    if (p && p.catch) p.catch(() => { /* bloqueado pelo navegador: segue sem som */ });
+  } catch (_e) { somAviso(); }
+}
+
+function somSincronizar() {
+  document.querySelectorAll(".tb-som").forEach(b => {
+    b.textContent = som.ligado ? "🔊" : "🔇";
+    b.setAttribute("aria-label", som.ligado ? "Desativar som" : "Ativar som");
+    b.setAttribute("aria-pressed", som.ligado ? "true" : "false");
+  });
+}
+
+function somAlternar() {
+  som.ligado = !som.ligado;
+  try { localStorage.setItem("chess_som", som.ligado ? "on" : "off"); } catch (_e) { /* sem storage */ }
+  somSincronizar();
+  if (som.ligado) tocarSom("lance");
+}
+
+somCarregar();
+document.addEventListener("pointerdown", somLiberar, {once: true});
+/* Navegar a análise só pelo teclado também conta como gesto do usuário. */
+document.addEventListener("keydown", somLiberar, {once: true});
+document.addEventListener("keydown", somLiberar, {once: true});
+
 function uciParaLance(uci) {
   if (!uci || uci.length < 4) return null;
   return {from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci.length > 4 ? uci[4] : undefined};
@@ -2134,19 +2506,28 @@ async function criarTabuleiro(container, opcoes) {
     return null;
   }
   const comAnalise = o.analise !== false;
+  /* Modo leitura: usado pelo replay da análise. Só desliga clique/arrasto no
+     tabuleiro; navegação por teclado, setas e a API continuam funcionando.
+     Pode ser ligado e desligado depois com api.setSomenteLeitura(). */
+  let soLeitura = o.somenteLeitura === true;
   const st = {base: o.fen || null, sans: [], idx: 0, pov: o.pov === "b" ? "b" : "w",
-    sel: null, ultimo: null, jogo: null, drag: null, linhas: {}, depth: 0, estadoAnalise: "", pintando: 0};
+    sel: null, ultimo: null, jogo: null, drag: null, linhas: {}, depth: 0, estadoAnalise: "", pintando: 0,
+    anim: 0, animando: false, transito: null};
   const novoJogo = () => (st.base ? new Chess(st.base) : new Chess());
   st.jogo = novoJogo();
 
-  container.innerHTML = `<div class="tb">
+  container.innerHTML = `<div class="tb${soLeitura ? " so-leitura" : ""}">
     <div class="tb-main">
       ${comAnalise ? `<div class="evalwrap">
         <div class="evalbar" role="img" aria-label="Avalia&ccedil;&atilde;o da posi&ccedil;&atilde;o"><i></i></div>
         <span class="eb-val">&hellip;</span>
       </div>` : ""}
       <div class="tb-board-wrap">
+        <div class="tb-topo">
+          <button type="button" class="tb-som" aria-label="Desativar som" aria-pressed="true">&#128266;</button>
+        </div>
         <div class="chessboard" tabindex="0" role="application" aria-label="Tabuleiro de xadrez"></div>
+        <div class="anim-overlay" aria-hidden="true"></div>
       </div>
     </div>
     <div class="tb-side">
@@ -2196,6 +2577,17 @@ async function criarTabuleiro(container, opcoes) {
   function desenhar() {
     const grade = st.jogo.board();
     const destinos = st.sel ? st.jogo.moves({square: st.sel, verbose: true}).map(m => m.to) : [];
+    /* Casa do rei que está em xeque (fica com borda e brilho vermelhos). */
+    let reiEmXeque = "";
+    if (st.jogo.inCheck()) {
+      const cor = st.jogo.turn();
+      for (let r = 0; r < 8 && !reiEmXeque; r++) {
+        for (let f = 0; f < 8; f++) {
+          const p = grade[r][f];
+          if (p && p.type === "k" && p.color === cor) { reiEmXeque = COLUNAS[f] + (8 - r); break; }
+        }
+      }
+    }
     const casas = [];
     for (let r = 0; r < 8; r++) {
       for (let f = 0; f < 8; f++) {
@@ -2203,6 +2595,7 @@ async function criarTabuleiro(container, opcoes) {
         const p = grade[r][f];
         const cls = ["sq", (r + f) % 2 === 0 ? "l" : "d"];
         if (nome === st.sel) cls.push("sel");
+        if (nome === reiEmXeque) cls.push("check");
         if (st.ultimo && (nome === st.ultimo.from || nome === st.ultimo.to)) cls.push("last");
         const alvo = destinos.indexOf(nome) >= 0;
         if (alvo && p) cls.push("ocupada");
@@ -2217,34 +2610,161 @@ async function criarTabuleiro(container, opcoes) {
     bd.innerHTML = casas.join("");
   }
 
-  function animar(mv) {
-    if (movimentoReduzido()) return;
-    const casa = bd.querySelector(`.sq[data-sq="${mv.to}"]`);
-    if (!casa) return;
+  /* ---- Animação em camada (overlay) ----
+     A peça em trânsito é um clone que vive no overlay, acima das casas: ela não é
+     recortada pelo overflow da casa nem removida pelo redesenho do tabuleiro. A
+     original fica escondida com visibility (continua no DOM) e o tabuleiro só é
+     redesenhado quando a animação termina (transitionend, fallback de 350 ms). */
+  const overlay = container.querySelector(".anim-overlay");
+
+  function retRelativo(el) {
+    const r = el.getBoundingClientRect();
+    const o = overlay.getBoundingClientRect();
+    return {left: r.left - o.left, top: r.top - o.top, w: r.width, h: r.height};
+  }
+
+  function clonar(img, comTrail) {
+    const r = retRelativo(img);
+    const c = img.cloneNode(true);
+    c.className = "anim-pc" + (comTrail ? " trail" : "");
+    c.style.left = r.left + "px";
+    c.style.top = r.top + "px";
+    c.style.width = r.w + "px";
+    c.style.height = r.h + "px";
+    if (comTrail) c.style.transform = "scale(1.05)";
+    overlay.appendChild(c);
+    img.style.visibility = "hidden";
+    return {el: c, origem: img, left: r.left, top: r.top};
+  }
+
+  function soltarClone(cl) {
+    if (!cl) return;
+    if (cl.el && cl.el.isConnected) cl.el.remove();
+    if (cl.origem && cl.origem.isConnected) cl.origem.style.visibility = "";
+  }
+
+  function limparOverlay() {
+    soltarClone(st.transito);
+    st.transito = null;
+    if (st.drag && st.drag.clone) { soltarClone(st.drag.clone); st.drag.clone = null; }
+    overlay.querySelectorAll(".anim-pc").forEach(n => n.remove());
+  }
+
+  function voltarOrigem(cl) {
+    if (!cl) return;
+    cl.el.style.transition = "transform .15s ease";
+    requestAnimationFrame(() => { cl.el.style.transform = "translate(0,0)"; });
+    setTimeout(() => soltarClone(cl), 170);
+  }
+
+  /* Canto da casa em coordenadas do overlay (a peça ocupa a casa inteira). */
+  function cantoCasa(nome) {
+    const casa = bd.querySelector(`.sq[data-sq="${nome}"]`);
+    return casa ? retRelativo(casa) : null;
+  }
+
+  function deslizar(mv, feito) {
+    /* Reaproveita o clone do arrasto (anima do ponto onde soltou) ou cria um novo. */
+    let cl = st.transito;
+    st.transito = null;
+    if (cl) cl.el.classList.add("trail");
+    else {
+      const origem = bd.querySelector(`.sq[data-sq="${mv.from}"]`);
+      const img = origem ? origem.querySelector(".pc:not(.ghost)") : null;
+      if (!img) { feito(); return; }
+      cl = clonar(img, true);
+    }
+    /* Tira a seleção e os pontos de destino sem redesenhar. */
+    bd.querySelectorAll(".sq.sel,.sq.ocupada").forEach(c => c.classList.remove("sel", "ocupada"));
+    bd.querySelectorAll(".sq .dot").forEach(p => p.remove());
+    /* Peça capturada: fade-out de 200 ms, continua no DOM até o fade acabar. */
     if (mv.captured) {
       const onde = mv.flags.indexOf("e") >= 0 ? mv.to[0] + mv.from[1] : mv.to;
       const casaCapt = bd.querySelector(`.sq[data-sq="${onde}"]`);
-      if (casaCapt) {
-        const letra = mv.color === "w" ? mv.captured : mv.captured.toUpperCase();
-        casaCapt.insertAdjacentHTML("afterbegin", pecaImg(letra).replace('class="pc"', 'class="pc ghost"'));
-        const fantasma = casaCapt.querySelector(".pc.ghost");
-        if (fantasma) {
-          requestAnimationFrame(() => { fantasma.style.opacity = "0"; });
-          setTimeout(() => fantasma.remove(), 260);
-        }
+      const alvo = casaCapt ? casaCapt.querySelector(".pc") : null;
+      if (alvo) {
+        alvo.classList.add("ghost");
+        alvo.style.transition = "opacity .2s ease";
+        requestAnimationFrame(() => { alvo.style.opacity = "0"; });
       }
     }
-    const img = casa.querySelector(".pc:not(.ghost)");
-    if (!img) return;
-    const tam = casa.offsetWidth;
-    let dx = (COLUNAS.indexOf(mv.from[0]) - COLUNAS.indexOf(mv.to[0])) * tam;
-    let dy = (Number(mv.to[1]) - Number(mv.from[1])) * tam;
-    if (st.pov === "b") { dx = -dx; dy = -dy; }
-    img.style.transition = "none";
-    img.style.transform = `translate(${dx}px,${dy}px)`;
-    void img.offsetWidth;
-    img.style.transition = "transform .25s ease";
-    img.style.transform = "";
+    /* Roque: a torre desliza junto, em clone próprio. */
+    let clT = null;
+    if (mv.flags.indexOf("k") >= 0 || mv.flags.indexOf("q") >= 0) {
+      const fila = mv.color === "w" ? "1" : "8";
+      const deT = (mv.flags.indexOf("k") >= 0 ? "h" : "a") + fila;
+      const paraT = (mv.flags.indexOf("k") >= 0 ? "f" : "d") + fila;
+      const casaT = bd.querySelector(`.sq[data-sq="${deT}"]`);
+      const imgT = casaT ? casaT.querySelector(".pc:not(.ghost)") : null;
+      const destinoT = cantoCasa(paraT);
+      if (imgT && destinoT) {
+        clT = clonar(imgT, false);
+        clT.el.style.transition = "transform .25s ease";
+        const dxT = destinoT.left - clT.left;
+        const dyT = destinoT.top - clT.top;
+        requestAnimationFrame(() => { clT.el.style.transform = `translate(${dxT}px,${dyT}px)`; });
+      }
+    }
+    const destino = cantoCasa(mv.to);
+    const token = ++st.anim;
+    let fechado = false;
+    let tmr = 0;
+    const terminar = () => {
+      if (fechado) return;
+      fechado = true;
+      clearTimeout(tmr);
+      cl.el.removeEventListener("transitionend", terminar);
+      soltarClone(cl);
+      soltarClone(clT);
+      if (token !== st.anim) return;          /* outra atualização assumiu o tabuleiro */
+      st.animando = false;
+      feito();
+    };
+    st.animando = true;
+    cl.el.addEventListener("transitionend", terminar);
+    tmr = setTimeout(terminar, 350);
+    cl.el.style.transition = "transform .25s ease";
+    const dx = destino ? destino.left - cl.left : 0;
+    const dy = destino ? destino.top - cl.top : 0;
+    requestAnimationFrame(() => { cl.el.style.transform = `translate(${dx}px,${dy}px) scale(1)`; });
+  }
+
+  /* Overlay "XEQUE" / "XEQUE-MATE" sobre o tabuleiro (não bloqueia o jogo). */
+  function avisoTabuleiro(texto, grande) {
+    const antigo = wrap.querySelector(".tb-flash");
+    if (antigo) antigo.remove();
+    const el = document.createElement("div");
+    el.className = "tb-flash" + (grande ? " grande" : "");
+    el.innerHTML = `<span>${escapeHtml(texto)}</span>`;
+    const sair = () => {
+      if (!el.isConnected) return;
+      el.classList.add("saindo");
+      setTimeout(() => el.remove(), 300);
+    };
+    if (grande) el.onclick = sair;
+    wrap.appendChild(el);
+    setTimeout(sair, grande ? 3000 : 1500);
+  }
+
+  function sinalizar(mv, mudo) {
+    const g = st.jogo;
+    if (!mudo) tocarSom(mv && mv.captured ? "captura" : "lance");
+    if (g.isCheckmate()) {
+      avisoTabuleiro("XEQUE-MATE", true);
+      if (!mudo) setTimeout(() => tocarSom("mate"), 140);
+    } else if (g.inCheck()) {
+      avisoTabuleiro("XEQUE", false);
+      if (!mudo) setTimeout(() => tocarSom("xeque"), 110);
+    }
+  }
+
+  /* Caminho único de todo lance novo: anima primeiro, redesenha uma vez no fim. */
+  function concluir(mv, mudo) {
+    sinalizar(mv, mudo);
+    if (movimentoReduzido()) { limparOverlay(); desenhar(); atualizar(); return; }
+    pintarStatus();
+    pintarLances();
+    deslizar(mv, () => { desenhar(); atualizar(); });
   }
 
   function pintarStatus() {
@@ -2351,6 +2871,9 @@ async function criarTabuleiro(container, opcoes) {
   }
 
   function posicionar(i) {
+    st.anim += 1;            /* cancela qualquer animação pendente */
+    st.animando = false;
+    limparOverlay();
     st.idx = Math.max(0, Math.min(i, st.sans.length));
     st.jogo = novoJogo();
     st.ultimo = null;
@@ -2362,18 +2885,16 @@ async function criarTabuleiro(container, opcoes) {
     atualizar();
   }
 
-  function aplicar(de, para, promo) {
+  function aplicar(de, para, promo, mudo) {
     if (st.idx < st.sans.length) st.sans = st.sans.slice(0, st.idx);
     let mv = null;
     try { mv = st.jogo.move({from: de, to: para, promotion: promo || "q"}); } catch (_e) { mv = null; }
-    if (!mv) { st.sel = null; desenhar(); return false; }
+    if (!mv) { st.sel = null; desenhar(); if (!mudo) tocarSom("ilegal"); return false; }
     st.sans.push(mv.san);
     st.idx = st.sans.length;
     st.ultimo = mv;
     st.sel = null;
-    desenhar();
-    animar(mv);
-    atualizar();
+    concluir(mv, mudo);
     return true;
   }
 
@@ -2403,14 +2924,19 @@ async function criarTabuleiro(container, opcoes) {
   const legais = de => st.jogo.moves({square: de, verbose: true});
   function tentar(de, para) {
     const op = legais(de).filter(m => m.to === para);
-    if (!op.length) return false;
+    if (!op.length) {
+      const p = st.jogo.get(para);
+      /* Só avisa quando é mesmo um lance inválido (clicar em peça própria é troca de seleção). */
+      if (!p || p.color !== st.jogo.turn()) tocarSom("ilegal");
+      return false;
+    }
     if (op.some(m => m.promotion)) { abrirPromocao(de, para); return true; }
     return aplicar(de, para, null);
   }
 
   bd.addEventListener("pointerdown", ev => {
     const casa = ev.target.closest ? ev.target.closest(".sq[data-sq]") : null;
-    if (!casa) return;
+    if (!casa || st.animando || soLeitura) return;
     ev.preventDefault();
     fecharPromocao();
     const nome = casa.dataset.sq;
@@ -2420,8 +2946,8 @@ async function criarTabuleiro(container, opcoes) {
       st.sel = nome;
       desenhar();
       const img = bd.querySelector(`.sq[data-sq="${nome}"] .pc`);
-      st.drag = {de: nome, x: ev.clientX, y: ev.clientY, img};
-      if (img) img.classList.add("arrasto");
+      /* O clone do arrasto também vai para o overlay: segue o cursor sem ser recortado. */
+      st.drag = {de: nome, x: ev.clientX, y: ev.clientY, img, clone: img ? clonar(img, false) : null};
       try { bd.setPointerCapture(ev.pointerId); } catch (_e) { /* sem captura */ }
     } else {
       st.sel = null;
@@ -2430,24 +2956,37 @@ async function criarTabuleiro(container, opcoes) {
   });
   bd.addEventListener("pointermove", ev => {
     const d = st.drag;
-    if (!d || !d.img) return;
-    d.img.style.transition = "none";
-    d.img.style.transform = `translate(${ev.clientX - d.x}px,${ev.clientY - d.y}px)`;
+    if (!d || !d.clone) return;
+    d.clone.el.style.transition = "none";
+    d.clone.el.style.transform = `translate(${ev.clientX - d.x}px,${ev.clientY - d.y}px)`;
   });
   function soltar(ev) {
     const d = st.drag;
     st.drag = null;
     if (!d) return;
-    if (d.img) { d.img.classList.remove("arrasto"); d.img.style.transform = ""; }
     const el = document.elementFromPoint(ev.clientX, ev.clientY);
     const casa = el && el.closest ? el.closest(".sq[data-sq]") : null;
-    if (casa && casa.dataset.sq !== d.de) tentar(d.de, casa.dataset.sq);
+    const destino = casa ? casa.dataset.sq : null;
+    if (destino && destino !== d.de) {
+      const op = legais(d.de).filter(m => m.to === destino);
+      if (op.length && !op.some(m => m.promotion)) {
+        /* Casa legal: a animação continua do ponto em que a peça foi solta. */
+        st.transito = d.clone;
+        if (!aplicar(d.de, destino, null)) { st.transito = null; voltarOrigem(d.clone); }
+        return;
+      }
+      /* Casa ilegal (ou promoção, que abre o seletor): o clone volta à origem. */
+      voltarOrigem(d.clone);
+      tentar(d.de, destino);
+      return;
+    }
+    voltarOrigem(d.clone);
   }
   bd.addEventListener("pointerup", soltar);
   bd.addEventListener("pointercancel", () => {
     const d = st.drag;
     st.drag = null;
-    if (d && d.img) { d.img.classList.remove("arrasto"); d.img.style.transform = ""; }
+    if (d) voltarOrigem(d.clone);
   });
   bd.addEventListener("keydown", ev => {
     if (ev.key === "ArrowLeft") { ev.preventDefault(); posicionar(st.idx - 1); }
@@ -2455,6 +2994,7 @@ async function criarTabuleiro(container, opcoes) {
   });
 
   container.addEventListener("click", ev => {
+    if (ev.target.closest(".tb-som")) { somAlternar(); return; }
     const nav = ev.target.closest("[data-nav]");
     if (nav) {
       const qual = nav.dataset.nav;
@@ -2493,7 +3033,7 @@ async function criarTabuleiro(container, opcoes) {
       }
       return saida;
     },
-    jogarSan(san) {
+    jogarSan(san, mudo) {
       if (!san) return false;
       if (st.idx < st.sans.length) st.sans = st.sans.slice(0, st.idx);
       let mv = null;
@@ -2503,9 +3043,7 @@ async function criarTabuleiro(container, opcoes) {
       st.idx = st.sans.length;
       st.ultimo = mv;
       st.sel = null;
-      desenhar();
-      animar(mv);
-      atualizar();
+      concluir(mv, mudo);
       return true;
     },
     carregarLinha(sans, fen) {
@@ -2518,19 +3056,28 @@ async function criarTabuleiro(container, opcoes) {
       posicionar(st.sans.length);
     },
     /* Joga um lance em UCI (usado pelos desafios, que vêm da base do Lichess em UCI). */
-    jogarUci(uci) {
+    jogarUci(uci, mudo) {
       const lance = uciParaLance(uci);
       if (!lance) return false;
-      return aplicar(lance.from, lance.to, lance.promotion);
+      return aplicar(lance.from, lance.to, lance.promotion, mudo);
     },
     casa(nome) { return bd.querySelector(`.sq[data-sq="${nome}"]`); },
     emXequeMate() { return st.jogo.isCheckmate(); },
     reiniciar() { st.sans = []; posicionar(0); },
     desfazer() { if (st.idx > 0) { st.sans = st.sans.slice(0, st.idx - 1); posicionar(st.sans.length); } },
     setPov(cor) { st.pov = cor === "b" ? "b" : "w"; desenhar(); },
-    pov() { return st.pov; }
+    pov() { return st.pov; },
+    /* Liga/desliga o modo leitura sem recriar o tabuleiro (usado pela variante). */
+    setSomenteLeitura(flag) {
+      soLeitura = flag === true;
+      const raiz = container.querySelector(".tb");
+      if (raiz) raiz.classList.toggle("so-leitura", soLeitura);
+      if (soLeitura) { st.sel = null; st.drag = null; desenhar(); }
+    },
+    somenteLeitura() { return soLeitura; }
   };
 
+  somSincronizar();
   if (o.sans && o.sans.length) api.carregarLinha(o.sans, st.base);
   else { desenhar(); atualizar(); }
   return api;
@@ -2994,7 +3541,33 @@ if (povToggle) {
 /* ---- Aba Desafios: puzzles da base aberta do Lichess (CC0) ---- */
 /* A FEN do puzzle é a posição ANTES do lance do oponente: o primeiro lance da
    solução é jogado automaticamente e quem resolve joga os lances ímpares. */
-const desafio = {tb: null, puz: null, feitos: 0, atual: 0, tentados: 0, contado: false, ocupado: false, req: 0};
+/* lista: estado dos puzzles desta sessão (não persiste). pos = puzzle em andamento,
+   vendo = puzzle mostrado no tabuleiro (pode ser um anterior). */
+const desafio = {tb: null, puz: null, feitos: 0, atual: 0, tentados: 0, contado: false, ocupado: false, req: 0,
+  lista: [], pos: -1, vendo: -1, somenteVer: false};
+
+function desafioItem() { return desafio.lista[desafio.vendo] || null; }
+
+function desafioSalvarLances() {
+  const it = desafioItem();
+  if (it && desafio.puz) it.lancesFeitos = desafio.puz.lances.slice(1, desafio.atual);
+}
+
+function desafioPintarLista() {
+  const el = $("#desafio-lista");
+  if (!el) return;
+  el.innerHTML = desafio.lista.map((it, i) => {
+    const marca = it.estado === "certo" ? "✓" : it.estado === "errado" ? "✗" : "";
+    const nome = it.estado === "certo" ? "resolvido" : it.estado === "errado" ? "errado" : "não tentado";
+    const cls = ["dz-item", it.estado === "certo" ? "ok" : it.estado === "errado" ? "x" : "nao"];
+    if (i === desafio.vendo) cls.push("atual");
+    return `<li><button type="button" class="${cls.join(" ")}" data-dz="${i}"`
+      + ` aria-label="${escapeHtml(`Puzzle ${i + 1}, ${nome}`)}"${i === desafio.vendo ? ' aria-current="true"' : ""}>`
+      + `<span class="dz-n">${i + 1}</span><span class="dz-m" aria-hidden="true">${marca}</span></button></li>`;
+  }).join("");
+  const voltar = $("#desafio-voltar");
+  if (voltar) voltar.hidden = desafio.vendo === desafio.pos || desafio.pos < 0;
+}
 
 function desafioMsg(texto, classe) {
   const el = $("#desafio-msg");
@@ -3022,7 +3595,7 @@ function desafioMarcar(casa, classe) {
 
 /* Validação do lance do jogador contra a solução oficial (UCI). */
 function desafioConferir(api) {
-  if (desafio.ocupado || !desafio.puz) return;
+  if (desafio.ocupado || desafio.somenteVer || !desafio.puz) return;
   const sol = desafio.puz.lances;
   const ucis = api.ucis();
   if (ucis.length !== desafio.atual + 1) return;     /* navegação, não lance novo */
@@ -3035,6 +3608,8 @@ function desafioConferir(api) {
     desafio.ocupado = true;
     desafioLimparMarcas();
     desafioMarcar(jogado.slice(2, 4), "errado");
+    const itErr = desafioItem();
+    if (itErr) { itErr.estado = "errado"; desafioPintarLista(); }
     desafioMsg("<b>Tente novamente.</b> Esse lance não resolve o desafio.", "errado");
     setTimeout(() => {
       api.desfazer();
@@ -3045,16 +3620,24 @@ function desafioConferir(api) {
     return;
   }
   desafio.atual += 1;
+  desafioSalvarLances();
   desafioLimparMarcas();
   desafioMarcar(jogado.slice(2, 4), "certo");
   if (desafio.atual >= sol.length) {
     if (!desafio.contado) { desafio.contado = true; desafio.tentados += 1; desafioPlacar(); }
     desafio.feitos += 1;
     desafioPlacar();
+    const it = desafioItem();
+    /* Quem já errou neste puzzle não passa a contar como resolvido na lista. */
+    if (it && it.estado !== "errado") it.estado = "certo";
+    desafioPintarLista();
     const temas = desafio.puz.themes ? ` · ${escapeHtml(desafio.puz.themes)}` : "";
     desafioMsg(`<b>Parabéns! Puzzle resolvido!</b> rating ${desafio.puz.rating}${temas}`, "certo");
     const dica = $("#desafio-dica");
     if (dica) dica.disabled = true;
+    /* Avança sozinho para o próximo depois de 500 ms. */
+    const quando = desafio.req;
+    setTimeout(() => { if (quando === desafio.req && desafio.vendo === desafio.pos) desafioCarregar(); }, 500);
     return;
   }
   desafioMsg("<b>Certo!</b> Continue a sequência.", "certo");
@@ -3064,6 +3647,7 @@ function desafioConferir(api) {
     api.jogarUci(sol[desafio.atual]);
     desafio.atual += 1;
     desafio.ocupado = false;
+    desafioSalvarLances();
     desafioLimparMarcas();
     desafioMsg("Sua vez: ache o melhor lance.", "");
   }, 450);
@@ -3107,32 +3691,283 @@ async function desafioCarregar() {
     if (botao) botao.disabled = false;
     return;
   }
-  /* Quem resolve é o lado que joga depois do primeiro lance (o do oponente). */
-  const ladoFen = String(p.fen || "").split(" ")[1] === "b" ? "b" : "w";
-  const lado = ladoFen === "w" ? "b" : "w";
-  desafio.puz = {id: p.id, fen: p.fen, lances, rating: p.rating, themes: p.themes, opening: p.opening};
-  desafio.atual = 0;
-  desafio.contado = false;
-  desafio.ocupado = true;
-  desafio.tb = await criarTabuleiro(host, {
-    fen: p.fen, pov: lado, analise: false,
-    aoMudar: apiTb => desafioConferir(apiTb)
-  });
-  if (!desafio.tb || req !== desafio.req) { if (botao) botao.disabled = false; return; }
-  desafio.tb.jogarUci(lances[0]);
-  desafio.atual = 1;
-  desafio.ocupado = false;
-  const abertura = p.opening ? ` · ${escapeHtml(String(p.opening).split(" ")[0].replace(/_/g, " "))}` : "";
-  desafioMsg(`Jogam as <b>${lado === "w" ? "brancas" : "pretas"}</b> · rating ${p.rating}`
-    + `${p.themes ? " · " + escapeHtml(p.themes) : ""}${abertura}`, "");
-  if (dica) dica.disabled = false;
+  const item = {id: p.id, estado: "nao", lancesFeitos: [], fen: p.fen, moves: String(p.moves || ""),
+    lances, rating: p.rating, themes: p.themes, opening: p.opening};
+  desafio.lista.push(item);
+  desafio.pos = desafio.lista.length - 1;
+  await desafioMostrar(desafio.pos, req);
   if (botao) botao.disabled = false;
 }
 
+/* Monta o tabuleiro de um puzzle da lista, já com os lances salvos daquele puzzle.
+   Quem resolve é o lado que joga depois do primeiro lance (o do oponente). */
+async function desafioMostrar(i, req) {
+  const host = $("#desafio-board");
+  const it = desafio.lista[i];
+  if (!host || !it) return;
+  const dica = $("#desafio-dica");
+  const ladoFen = String(it.fen || "").split(" ")[1] === "b" ? "b" : "w";
+  const lado = ladoFen === "w" ? "b" : "w";
+  const aplicados = [it.lances[0]].concat(it.lancesFeitos || []);
+  const Chess = await chessReady;
+  const sans = Chess ? pvParaSan(Chess, it.fen, aplicados, aplicados.length) : [];
+  if (req != null && req !== desafio.req) return;
+  desafio.vendo = i;
+  desafio.somenteVer = i !== desafio.pos;
+  desafio.puz = {id: it.id, fen: it.fen, lances: it.lances, rating: it.rating, themes: it.themes, opening: it.opening};
+  desafio.atual = aplicados.length;
+  desafio.contado = it.estado !== "nao";
+  desafio.ocupado = true;
+  desafio.tb = await criarTabuleiro(host, {
+    fen: it.fen, pov: lado, analise: false, sans,
+    aoMudar: apiTb => desafioConferir(apiTb)
+  });
+  if (!desafio.tb) return;
+  desafio.ocupado = false;
+  animarPainel(host);
+  desafioPintarLista();
+  const abertura = it.opening ? ` · ${escapeHtml(String(it.opening).split(" ")[0].replace(/_/g, " "))}` : "";
+  const ficha = `rating ${it.rating}${it.themes ? " · " + escapeHtml(it.themes) : ""}${abertura}`;
+  if (desafio.somenteVer) {
+    const nome = it.estado === "certo" ? "resolvido" : it.estado === "errado" ? "errado" : "não tentado";
+    desafioMsg(`<b>Puzzle ${i + 1}</b> (${nome}) · ${ficha} · use <b>Voltar ao atual</b> para retomar.`, "");
+  } else if (it.estado === "certo") {
+    desafioMsg(`<b>Puzzle resolvido!</b> ${ficha}`, "certo");
+  } else {
+    desafioMsg(`Jogam as <b>${lado === "w" ? "brancas" : "pretas"}</b> · ${ficha}`, "");
+  }
+  if (dica) dica.disabled = desafio.somenteVer || it.estado === "certo";
+}
+
+function desafioVer(i) {
+  if (i < 0 || i >= desafio.lista.length || i === desafio.vendo) return;
+  desafio.req += 1;                        /* cancela qualquer busca em andamento */
+  desafioMostrar(i, desafio.req);
+}
+
 window.chessAbrirDesafios = () => {
+  rushPintarRecorde();
   if (desafio.tb || desafio.req) return;
   desafioCarregar();
 };
+
+/* ---- Corrida de Desafios: modo por tempo ----
+   Nada a ver com o "Puzzle Rush" do perfil (aquele são estatísticas do chess.com). */
+const RUSH_VIDAS = 3;
+const rush = {ativo: false, tb: null, puz: null, atual: 0, ocupado: false, req: 0,
+  rating: 600, acertos: 0, erros: 0, maxRating: 0, dur: 3, restante: 180, timer: 0};
+
+function rushChave(dur) {
+  let u = "anon";
+  try { u = (localStorage.getItem("chessUser") || "anon").trim().toLowerCase() || "anon"; } catch (_e) { u = "anon"; }
+  return `chess_rush_recorde_${u}_${dur}`;
+}
+
+function rushLerRecorde(dur) {
+  try { return JSON.parse(localStorage.getItem(rushChave(dur)) || "null"); } catch (_e) { return null; }
+}
+
+function rushPintarRecorde() {
+  const el = $("#rush-recorde");
+  if (!el) return;
+  const dur = Number(($("#rush-dur") || {}).value || 3) === 5 ? 5 : 3;
+  const r = rushLerRecorde(dur);
+  el.textContent = r && r.puzzles
+    ? `Seu recorde: ${r.puzzles} puzzles em ${dur} minutos`
+    : "Sem recorde ainda";
+}
+
+function rushRelogio(seg) {
+  const s = Math.max(0, Math.round(seg));
+  return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+}
+
+function rushMsg(texto, classe) {
+  const el = $("#rush-msg");
+  if (!el) return;
+  el.className = "bd-status" + (classe ? " " + classe : "");
+  el.innerHTML = texto;
+}
+
+function rushHud() {
+  const t = $("#rush-tempo");
+  if (t) {
+    t.textContent = rushRelogio(rush.restante);
+    t.classList.toggle("urgente", rush.ativo && rush.restante <= 10);
+  }
+  const v = $("#rush-vidas");
+  const vivas = Math.max(0, RUSH_VIDAS - rush.erros);
+  if (v) {
+    v.textContent = "❤".repeat(vivas) + "🖤".repeat(RUSH_VIDAS - vivas);
+    v.setAttribute("aria-label", `${vivas} vidas restantes`);
+  }
+  const i = $("#rush-info");
+  if (i) i.textContent = `rating ${rush.rating} · ${rush.acertos} resolvidos`;
+}
+
+function rushTique() {
+  if (!rush.ativo) return;
+  rush.restante -= 1;
+  if (rush.restante > 0 && rush.restante <= 10) tocarSom("tique");
+  rushHud();
+  if (rush.restante <= 0) rushEncerrar("tempo");
+}
+
+function rushEncerrar(motivo) {
+  clearInterval(rush.timer);
+  rush.timer = 0;
+  const estava = rush.ativo;
+  rush.ativo = false;
+  rush.req += 1;
+  rushHud();
+  if (!estava) return;
+  const total = rush.dur * 60;
+  const usado = motivo === "tempo" ? total : total - Math.max(0, rush.restante);
+  const anterior = rushLerRecorde(rush.dur);
+  const melhor = !anterior || !anterior.puzzles || rush.acertos > anterior.puzzles
+    || (rush.acertos === anterior.puzzles && usado < anterior.tempoSeg);
+  const recorde = rush.acertos > 0 && melhor;
+  if (recorde) {
+    try {
+      localStorage.setItem(rushChave(rush.dur), JSON.stringify({
+        puzzles: rush.acertos, tempoSeg: usado, data: new Date().toISOString().slice(0, 10)
+      }));
+    } catch (_e) { /* sem storage: segue sem recorde */ }
+  }
+  rushPintarRecorde();
+  const el = $("#rush-resultado");
+  if (!el) return;
+  const causa = motivo === "tempo" ? "tempo esgotado"
+    : motivo === "erros" ? "3 erros"
+    : motivo === "erro" ? "não deu para buscar o próximo puzzle"
+    : "corrida encerrada";
+  el.hidden = false;
+  el.innerHTML = `<h4>Fim da corrida · ${escapeHtml(causa)}</h4>
+    <p>Puzzles resolvidos: <b>${rush.acertos}</b></p>
+    <p>Tempo usado: <b>${rushRelogio(usado)}</b></p>
+    <p>Rating máximo atingido: <b>${rush.maxRating || "—"}</b></p>
+    ${recorde ? '<p class="novo">Novo recorde!</p>' : ""}`;
+}
+
+async function rushProximo(tentativa) {
+  if (!rush.ativo) return;
+  const host = $("#rush-board");
+  if (!host) return;
+  const tent = tentativa || 0;
+  const id = ++rush.req;
+  const margem = 50 + tent * 150;
+  const min = Math.max(400, rush.rating - margem);
+  const max = Math.min(2800, rush.rating + margem);
+  rushMsg("Buscando desafio…", "");
+  let j = null;
+  try {
+    j = await api(`/api/puzzles?rating_min=${min}&rating_max=${max}&limit=1`);
+  } catch (e) {
+    rushMsg(escapeHtml(e.message), "errado");
+    rushEncerrar("erro");
+    return;
+  }
+  if (id !== rush.req || !rush.ativo) return;
+  const p = (j.puzzles || [])[0];
+  const lances = p ? String(p.moves || "").split(" ").filter(Boolean) : [];
+  if (!p || lances.length < 2) {
+    if (tent >= 3) { rushMsg("Nenhum puzzle disponível nessa faixa.", "errado"); rushEncerrar("erro"); return; }
+    rushProximo(tent + 1);
+    return;
+  }
+  const ladoFen = String(p.fen || "").split(" ")[1] === "b" ? "b" : "w";
+  const lado = ladoFen === "w" ? "b" : "w";
+  rush.puz = {id: p.id, fen: p.fen, lances, rating: p.rating, themes: p.themes};
+  rush.atual = 0;
+  rush.ocupado = true;
+  rush.tb = await criarTabuleiro(host, {
+    fen: p.fen, pov: lado, analise: false,
+    aoMudar: apiTb => rushConferir(apiTb)
+  });
+  if (!rush.tb || id !== rush.req || !rush.ativo) return;
+  rush.tb.jogarUci(lances[0], true);     /* lance do sistema: sem som */
+  rush.atual = 1;
+  rush.ocupado = false;
+  animarPainel(host);
+  rushMsg(`Jogam as <b>${lado === "w" ? "brancas" : "pretas"}</b> · rating ${p.rating}`, "");
+}
+
+function rushConferir(apiTb) {
+  if (!rush.ativo || rush.ocupado || !rush.puz) return;
+  const sol = rush.puz.lances;
+  const ucis = apiTb.ucis();
+  if (ucis.length !== rush.atual + 1) return;
+  const jogado = ucis[rush.atual];
+  const esperado = sol[rush.atual];
+  const mateVale = rush.atual === sol.length - 1 && apiTb.emXequeMate();
+  if (jogado !== esperado && !mateVale) {
+    rush.erros += 1;
+    rush.ocupado = true;
+    tocarSom("erro");
+    rushHud();
+    rushMsg("<b>Errou.</b> Lá vem o próximo.", "errado");
+    if (rush.erros >= RUSH_VIDAS) { rushEncerrar("erros"); return; }
+    setTimeout(() => { if (rush.ativo) rushProximo(); }, 650);
+    return;
+  }
+  rush.atual += 1;
+  if (rush.atual >= sol.length) {
+    rush.acertos += 1;
+    rush.maxRating = Math.max(rush.maxRating, Number(rush.puz.rating) || 0);
+    rush.rating = Math.min(2800, rush.rating + 100);
+    rush.ocupado = true;
+    tocarSom("certo");
+    rushHud();
+    rushMsg("<b>Certo!</b> Dificuldade subindo.", "certo");
+    setTimeout(() => { if (rush.ativo) rushProximo(); }, 500);
+    return;
+  }
+  rush.ocupado = true;
+  setTimeout(() => {
+    if (!rush.ativo) return;
+    apiTb.jogarUci(sol[rush.atual]);
+    rush.atual += 1;
+    rush.ocupado = false;
+    rushMsg("Sua vez: ache o melhor lance.", "");
+  }, 400);
+}
+
+function rushIniciar() {
+  rush.dur = Number($("#rush-dur").value) === 5 ? 5 : 3;
+  rush.ativo = true;
+  rush.acertos = 0;
+  rush.erros = 0;
+  rush.rating = 600;
+  rush.maxRating = 0;
+  rush.restante = rush.dur * 60;
+  const res = $("#rush-resultado");
+  if (res) { res.hidden = true; res.innerHTML = ""; }
+  clearInterval(rush.timer);
+  rush.timer = setInterval(rushTique, 1000);
+  rushHud();
+  rushProximo();
+}
+
+if ($("#rush-abrir")) {
+  $("#rush-abrir").onclick = () => {
+    $("#rush-painel").hidden = false;
+    $("#desafio-normal").hidden = true;
+    $("#desafio-filtros").hidden = true;
+    rushHud();
+    rushPintarRecorde();
+  };
+  $("#rush-fechar").onclick = () => {
+    rushEncerrar("saiu");
+    $("#rush-painel").hidden = true;
+    $("#desafio-normal").hidden = false;
+    $("#desafio-filtros").hidden = false;
+    $("#rush-board").innerHTML = "";
+    rush.tb = null;
+  };
+  $("#rush-start").onclick = () => rushIniciar();
+  $("#rush-dur").onchange = () => { if (!rush.ativo) { rush.restante = Number($("#rush-dur").value) * 60; rushHud(); } rushPintarRecorde(); };
+  rushPintarRecorde();
+}
 
 if ($("#desafio-novo")) {
   $("#desafio-novo").onclick = () => desafioCarregar();
@@ -3146,7 +3981,946 @@ if ($("#desafio-novo")) {
   };
   $("#desafio-nivel").onchange = () => desafioCarregar();
   $("#desafio-tema").onchange = () => desafioCarregar();
+  $("#desafio-voltar").onclick = () => desafioVer(desafio.pos);
+  $("#desafio-lista").onclick = e => {
+    const b = e.target.closest("button[data-dz]");
+    if (b) desafioVer(Number(b.dataset.dz));
+  };
+  /* Navegação por teclado na lista de puzzles. */
+  $("#desafio-lista").onkeydown = e => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End") return;
+    const itens = [...$("#desafio-lista").querySelectorAll("button[data-dz]")];
+    if (!itens.length) return;
+    const i = itens.indexOf(document.activeElement);
+    let alvo = 0;
+    if (e.key === "ArrowDown") alvo = Math.min(itens.length - 1, i + 1);
+    else if (e.key === "ArrowUp") alvo = Math.max(0, i - 1);
+    else if (e.key === "End") alvo = itens.length - 1;
+    e.preventDefault();
+    itens[alvo].focus();
+  };
 }
+
+/* ===================== Analisar Partida =====================
+   Busca o PGN no backend (/api/game-pgn, que varre o arquivo mensal do
+   chess.com), analisa cada posição com o Stockfish já integrado e mostra
+   precisão, classificação dos lances, replay e gráfico de avaliação.
+
+   Fórmula de precisão: modelo do Lichess (lila, modules/analyse/.../
+   AccuracyPercent.scala e WinPercent.scala). Só a matemática foi
+   reimplementada aqui, nenhum trecho de código foi copiado. As mesmas
+   constantes aparecem no repositório MIT asavis/chess_accuracy. */
+let AN_PROF = 18;
+const AN_PROFS = [12, 16, 18];
+/* Profundidade das variantes exploratórias: menor, porque é resposta imediata. */
+const AN_PROF_VAR = 16;
+
+/* Classificação no estilo do chess.com, em ordem de prioridade. Quatro classes
+   têm regra própria (book, brilhante, melhor lance e oportunidade perdida); as
+   demais saem só da precisão do lance, pela faixa `min`. */
+const AN_CLASSES = [
+  {id: "book", min: 0, cls: "c-book", ic: "ic-book", rot: "Lance de livro", sinal: "📖"},
+  {id: "bril", min: 0, cls: "c-bril", ic: "ic-bril", rot: "Brilhante", sinal: "!!"},
+  {id: "best", min: 0, cls: "c-best", ic: "ic-best", rot: "Melhor lance", sinal: "★"},
+  {id: "great", min: 98, cls: "c-great", ic: "ic-great", rot: "Ótimo", sinal: "!"},
+  {id: "excel", min: 90, cls: "c-excel", ic: "ic-excel", rot: "Excelente", sinal: "↑"},
+  {id: "good", min: 80, cls: "c-good", ic: "ic-good", rot: "Bom", sinal: "✓"},
+  {id: "impr", min: 50, cls: "c-impr", ic: "ic-impr", rot: "Imprecisão", sinal: "?!"},
+  {id: "miss", min: 20, cls: "c-miss", ic: "ic-miss", rot: "Oportunidade perdida", sinal: "✕"},
+  {id: "erro", min: 20, cls: "c-erro", ic: "ic-erro", rot: "Erro", sinal: "?"},
+  {id: "grave", min: -1, cls: "c-grave", ic: "ic-grave", rot: "Erro grave", sinal: "??"}
+];
+const AN_POR_ID = {};
+AN_CLASSES.forEach(c => { AN_POR_ID[c.id] = c; });
+/* Faixas puras de precisão: as classes com regra própria saem desta lista. */
+const AN_POR_PRECISAO = AN_CLASSES.filter(c => !["book", "bril", "best", "miss"].includes(c.id));
+/* Limiares das regras próprias, em centipawns na visão de quem jogou. */
+const AN_BRIL_POS = 50;    /* posição no máximo equilibrada antes do lance */
+const AN_BRIL_MIN = -300;  /* e não uma posição já perdida (evita contar "ia levar
+                              mate e agora leva menos" como brilhante) */
+const AN_BRIL_GIRO = 150;  /* ganho mínimo para o lance virar "brilhante" */
+const AN_MISS_GIRO = 200;  /* oscilação que caracteriza oportunidade perdida */
+const analise = {
+  tb: null, sans: [], ucis: [], fens: [], cps: [], bests: [], prec: [], classes: [],
+  pgn: "", id: "", url: "", brancas: "", pretas: "", chart: null,
+  cancelado: false, rodando: false, auto: 0, req: 0, jogos: [], motorChamadas: 0
+};
+/* Linha hipotética jogada sobre o replay. Nunca entra na análise nem no cache. */
+const variante = {ativa: false, base: 0, req: 0, cp: null};
+
+/* Win% do Lichess: quanto a posição "vale" para as brancas, de 0 a 100. */
+function winPercent(cp) {
+  const v = 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
+  return Math.min(100, Math.max(0, v));
+}
+
+/* Precisão de um lance a partir do win% antes e depois, na visão de quem jogou. */
+function moveAccuracy(winAntes, winDepois) {
+  if (winDepois >= winAntes) return 100;
+  const d = winAntes - winDepois;
+  const bruto = 103.1668 * Math.exp(-0.04354 * d) - 3.1669 + 1;
+  return Math.min(100, Math.max(0, bruto));
+}
+
+/* "mate em N" vira um centipawn grande com sinal, para entrar nas mesmas contas. */
+function anParaCp(info) {
+  if (!info) return 0;
+  if (info.tipo === "mate") {
+    const n = Math.abs(info.valor);
+    return (info.valor >= 0 ? 1 : -1) * Math.max(100, 10000 - n * 10);
+  }
+  return Math.max(-10000, Math.min(10000, info.valor));
+}
+
+function anDesvio(lista) {
+  if (lista.length < 2) return 0;
+  const m = lista.reduce((a, b) => a + b, 0) / lista.length;
+  const v = lista.reduce((a, b) => a + (b - m) * (b - m), 0) / lista.length;
+  return Math.sqrt(v);
+}
+
+/* Precisão da partida por cor: média entre a média harmônica e a média
+   ponderada pela volatilidade (janela deslizante de win%), como no Lichess. */
+function anPrecisaoPartida(cps) {
+  const wps = cps.map(winPercent);
+  const n = cps.length;
+  const janela = Math.min(8, Math.max(2, Math.floor((n - 1) / 10)));
+  const janelas = [];
+  for (let k = 0; k < Math.max(0, Math.min(janela, wps.length) - 2); k++) janelas.push(wps.slice(0, janela));
+  for (let i = 0; i + janela <= wps.length; i++) janelas.push(wps.slice(i, i + janela));
+  if (!janelas.length) janelas.push(wps);
+  const pesos = janelas.map(j => Math.min(12, Math.max(0.5, anDesvio(j))));
+  const porCor = {w: [], b: []};
+  for (let i = 0; i + 1 < wps.length; i++) {
+    const cor = i % 2 === 0 ? "w" : "b";
+    const antes = cor === "w" ? wps[i] : 100 - wps[i];
+    const depois = cor === "w" ? wps[i + 1] : 100 - wps[i + 1];
+    porCor[cor].push({acc: moveAccuracy(antes, depois), peso: pesos[Math.min(i, pesos.length - 1)] || 1});
+  }
+  const resultado = {};
+  ["w", "b"].forEach(cor => {
+    const itens = porCor[cor];
+    if (!itens.length) { resultado[cor] = null; return; }
+    const somaPeso = itens.reduce((a, x) => a + x.peso, 0);
+    const ponderada = itens.reduce((a, x) => a + x.acc * x.peso, 0) / (somaPeso || 1);
+    const inversos = itens.reduce((a, x) => a + 1 / Math.max(1, x.acc), 0);
+    const harmonica = itens.length / inversos;
+    resultado[cor] = Math.min(100, Math.max(0, (ponderada + harmonica) / 2));
+  });
+  return resultado;
+}
+
+/* ---- Mini book de aberturas ----
+   Em vez de um banco externo, guardamos as linhas principais em SAN e o próprio
+   chess.js monta o índice "posição → lances esperados" na primeira análise.
+   Fica pequeno no arquivo e sem licença de terceiros. Cobertura: as aberturas
+   mais jogadas (Italiana, Espanhola, Siciliana, Francesa, Caro-Kann, Escandinava,
+   Pirc, Gambito da Dama, Eslava, Índias, Holandesa, Réti e Inglesa) até cerca do
+   sexto lance. */
+const AN_LINHAS = [
+  "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5",
+  "e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Nxe4 d4 Nd6",
+  "e4 e5 Nf3 Nc6 Bb5 Nd4 Nxd4 exd4",
+  "e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb4+",
+  "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5",
+  "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Na5 Bb5+ c6",
+  "e4 e5 Nf3 Nc6 Bc4 Nf6 d3 Bc5 c3 d6",
+  "e4 e5 Nf3 Nc6 Bc4 Be7 d4 d6 dxe5 dxe5",
+  "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6 Nc3 Bb4",
+  "e4 e5 Nf3 Nc6 Nc3 Nf6 Bb5 Bb4 O-O O-O",
+  "e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5",
+  "e4 e5 Nf3 d6 d4 Nf6 Nc3 Nbd7 Bc4 Be7",
+  "e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4",
+  "e4 e5 f4 exf4 Nf3 g5 h4 g4",
+  "e4 e5 Bc4 Nf6 d3 Bc5 Nf3 d6",
+  "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be2 e5",
+  "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6 Be3 Bg7",
+  "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 Nc6 Bg5 e6",
+  "e4 c5 Nf3 d6 Bb5+ Bd7 Bxd7+ Qxd7 O-O Nc6",
+  "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 c4 Bg7",
+  "e4 c5 Nf3 Nc6 Bb5 g6 O-O Bg7 Re1 Nf6",
+  "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 Bd3 Nf6",
+  "e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 Nc3 Qc7",
+  "e4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 d3 d6",
+  "e4 c5 c3 d5 exd5 Qxd5 d4 Nf6 Nf3 e6",
+  "e4 c5 c3 Nf6 e5 Nd5 d4 cxd4 Nf3 Nc6",
+  "e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7 e5 Nfd7",
+  "e4 e6 d4 d5 Nc3 Bb4 e5 c5 a3 Bxc3+",
+  "e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3 c5",
+  "e4 e6 d4 d5 Nd2 c5 exd5 exd5 Ngf3 Nc6",
+  "e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6",
+  "e4 e6 d4 d5 exd5 exd5 Nf3 Nf6 Bd3 Bd6",
+  "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6",
+  "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nd7 Nf3 Ngf6",
+  "e4 c6 d4 d5 e5 Bf5 Nf3 e6 Be2 c5",
+  "e4 c6 d4 d5 exd5 cxd5 c4 Nf6 Nc3 e6",
+  "e4 c6 Nf3 d5 Nc3 Bg4 h3 Bxf3",
+  "e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6",
+  "e4 d5 exd5 Nf6 d4 Nxd5 c4 Nb6",
+  "e4 Nf6 e5 Nd5 d4 d6 Nf3 g6 Bc4 Nb6",
+  "e4 d6 d4 Nf6 Nc3 g6 Nf3 Bg7 Be2 O-O",
+  "e4 g6 d4 Bg7 Nc3 d6 Nf3 a6 Be2 Nd7",
+  "e4 b6 d4 Bb7 Bd3 e6 Nf3 c5",
+  "e4 Nc6 d4 d5 Nc3 dxe4 d5 Ne5",
+  "d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 h6",
+  "d4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7",
+  "d4 d5 c4 e6 Nc3 c6 Nf3 Nf6 Bg5 h6",
+  "d4 d5 c4 dxc4 Nf3 Nf6 e3 e6 Bxc4 c5",
+  "d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5",
+  "d4 d5 c4 c6 Nf3 Nf6 Nc3 e6 e3 Nbd7",
+  "d4 d5 c4 e5 dxe5 d4 Nf3 Nc6",
+  "d4 d5 Nf3 Nf6 c4 e6 Nc3 Be7 Bg5 h6",
+  "d4 d5 Bf4 Nf6 e3 e6 Nf3 Bd6 Bg3 O-O",
+  "d4 d5 Nf3 Nf6 Bf4 e6 e3 c5 c3 Nc6",
+  "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5",
+  "d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3",
+  "d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3 d5",
+  "d4 Nf6 c4 e6 Nc3 Bb4 Qc2 O-O a3 Bxc3+",
+  "d4 Nf6 c4 e6 Nf3 b6 g3 Ba6 b3 Bb7",
+  "d4 Nf6 c4 e6 g3 d5 Bg2 Be7 Nf3 O-O",
+  "d4 Nf6 c4 c5 d5 e6 Nc3 exd5 cxd5 d6",
+  "d4 Nf6 c4 e5 dxe5 Ng4 Nf3 Bc5",
+  "d4 Nf6 Nf3 e6 c4 b6 g3 Bb7 Bg2 Be7",
+  "d4 Nf6 Nf3 g6 c4 Bg7 Nc3 d5 Qb3 dxc4",
+  "d4 f5 g3 Nf6 Bg2 g6 Nf3 Bg7 O-O O-O",
+  "d4 f5 c4 Nf6 Nc3 e6 Nf3 Bb4 Qc2 O-O",
+  "d4 e6 c4 f5 g3 Nf6 Bg2 Be7",
+  "d4 g6 e4 Bg7 Nc3 d6 f4 Nf6",
+  "Nf3 d5 g3 Nf6 Bg2 e6 O-O Be7 d3 O-O",
+  "Nf3 Nf6 c4 e6 Nc3 d5 d4 Be7",
+  "Nf3 c5 c4 Nc6 Nc3 e5 g3 g6",
+  "c4 e5 Nc3 Nf6 Nf3 Nc6 g3 d5",
+  "c4 Nf6 Nc3 e6 e4 d5 e5 d4",
+  "c4 c5 Nf3 Nf6 d4 cxd4 Nxd4 e6",
+  "c4 e6 Nc3 d5 d4 Nf6 Nf3 Be7"
+];
+let _anBook = null;
+
+/* Chave do book: só peças, lado a jogar e roques. Os contadores de lances mudam
+   entre partidas e não interessam para reconhecer teoria. */
+function anBookChave(fen) {
+  return String(fen || "").split(" ").slice(0, 3).join(" ");
+}
+
+/* Monta o índice uma única vez. Precisa do chess.js já carregado. */
+async function anBookPronto() {
+  if (_anBook) return _anBook;
+  const Chess = await chessReady;
+  const mapa = new Map();
+  if (!Chess) { _anBook = mapa; return mapa; }
+  for (const linha of AN_LINHAS) {
+    const g = new Chess();
+    for (const san of linha.split(" ")) {
+      const chave = anBookChave(g.fen());
+      let mv = null;
+      try { mv = g.move(san); } catch (_e) { break; }
+      if (!mv) break;
+      if (!mapa.has(chave)) mapa.set(chave, new Set());
+      mapa.get(chave).add(mv.from + mv.to + (mv.promotion || ""));
+    }
+  }
+  _anBook = mapa;
+  return mapa;
+}
+
+function anEhBook(fen, uci) {
+  if (!_anBook || !fen || !uci) return false;
+  const esperados = _anBook.get(anBookChave(fen));
+  return !!esperados && esperados.has(uci);
+}
+
+/* Classificação do lance, na ordem de prioridade do chess.com.
+   `uci` é o lance jogado e `best` o bestmove da posição anterior (ambos em UCI,
+   ex.: "e2e4", "e7e8q"); `fen` é a posição antes do lance; `cpAntes`/`cpDepois`
+   são as avaliações em centipawns na visão de quem jogou.
+   - Livro: a posição e o lance estão no mini book, independentemente do motor.
+   - Brilhante: lance perfeito e igual ao do motor numa posição no máximo
+     equilibrada (mas não já perdida) que depois vira a favor — aproxima o
+     "achou o único lance bom numa posição complicada".
+   - Oportunidade perdida: lance ruim (precisão < 50) numa posição que oscilou
+     muito; abaixo de 20 continua sendo erro grave, que é pior. */
+function anClassificar(acc, uci, best, fen, cpAntes, cpDepois) {
+  if (anEhBook(fen, uci)) return AN_POR_ID.book;
+  const giro = (typeof cpAntes === "number" && typeof cpDepois === "number") ? cpDepois - cpAntes : null;
+  const igualAoMotor = !!(uci && best && uci === best);
+  if (igualAoMotor && acc >= 100 && giro !== null &&
+      cpAntes <= AN_BRIL_POS && cpAntes >= AN_BRIL_MIN &&
+      giro >= AN_BRIL_GIRO && cpDepois >= 0) {
+    return AN_POR_ID.bril;
+  }
+  if (igualAoMotor) return AN_POR_ID.best;
+  if (acc < AN_POR_ID.impr.min && acc >= AN_POR_ID.miss.min &&
+      giro !== null && Math.abs(giro) >= AN_MISS_GIRO) {
+    return AN_POR_ID.miss;
+  }
+  for (const c of AN_POR_PRECISAO) if (acc >= c.min) return c;
+  return AN_POR_PRECISAO[AN_POR_PRECISAO.length - 1];
+}
+
+function anIcone(c, grande) {
+  if (!c) return "";
+  const cls = "ic " + c.ic + (grande ? " an-ic-board" : "");
+  return `<span class="${cls}" title="${escapeHtml(c.rot)}" aria-hidden="true">${escapeHtml(c.sinal)}</span>`;
+}
+
+function anMsg(texto, erro) {
+  const el = $("#an-msg");
+  if (!el) return;
+  el.className = "bd-status" + (erro ? " errado" : "");
+  el.innerHTML = texto;
+}
+
+/* ---- Cache global por FEN ----
+   Posições de abertura se repetem entre partidas; guardar FEN+profundidade
+   evita chamar o motor de novo, sem mudar nenhum número. Guarda o `cp` como o
+   motor devolve (visão de quem joga); a conversão para a visão das brancas
+   acontece na fila. */
+const AN_FEN_CHAVE = "chess_fen_cache";
+const AN_FEN_MAX = 2000;
+let _anFenCache = null;
+
+function anFenCache() {
+  if (_anFenCache) return _anFenCache;
+  try {
+    const j = JSON.parse(localStorage.getItem(AN_FEN_CHAVE) || "{}");
+    _anFenCache = j && typeof j === "object" ? j : {};
+  } catch (_e) { _anFenCache = {}; }
+  return _anFenCache;
+}
+
+function anFenGravar(chave, valor) {
+  const c = anFenCache();
+  c[chave] = valor;
+  const chaves = Object.keys(c);
+  /* Limite simples: descarta as entradas mais antigas (ordem de inserção). */
+  if (chaves.length > AN_FEN_MAX) {
+    chaves.slice(0, chaves.length - AN_FEN_MAX).forEach(k => delete c[k]);
+  }
+  try { localStorage.setItem(AN_FEN_CHAVE, JSON.stringify(c)); } catch (_e) { /* sem espaço */ }
+}
+
+/* Avalia uma posição com MultiPV 1 na profundidade pedida. Resolve com
+   {cp, best} ou null (motor indisponível / análise cancelada).
+   `prof` cai em AN_PROF; com `semCache` nada é lido nem gravado (variantes). */
+function anAvaliar(fen, prof, semCache) {
+  const profundidade = prof || AN_PROF;
+  const chave = fen + "|" + profundidade;
+  if (!semCache) {
+    const guardado = anFenCache()[chave];
+    if (guardado && typeof guardado.cp === "number") return Promise.resolve(guardado);
+  }
+  analise.motorChamadas += 1;
+  return new Promise(resolver => {
+    motorIniciar().then(w => {
+      const id = ++motor.req;
+      let ultimo = null;
+      let fim = false;
+      const terminar = valor => {
+        if (fim) return;
+        fim = true;
+        clearTimeout(limite);
+        /* Só guarda resultado completo: sem `best` a busca foi interrompida. */
+        if (valor && valor.best && !semCache) anFenGravar(chave, valor);
+        resolver(valor);
+      };
+      const limite = setTimeout(() => terminar(ultimo ? {cp: anParaCp(ultimo), best: ""} : null), 60000);
+      motor.cb = linha => {
+        if (id !== motor.req) { terminar(null); return; }
+        const info = lerInfo(linha);
+        if (info && info.multipv === 1) ultimo = info;
+        const bm = linha.match(/^bestmove\s+(\S+)/);
+        if (bm) terminar({cp: ultimo ? anParaCp(ultimo) : 0, best: bm[1]});
+      };
+      w.postMessage("stop");
+      w.postMessage("setoption name MultiPV value 1");
+      /* `ucinewgame` limpa a tabela de hash: sem isso o resultado depende das
+         posições analisadas antes, e a mesma partida dava números diferentes a
+         cada execução (e misturar cache com busca nova ficava incoerente). */
+      w.postMessage("ucinewgame");
+      w.postMessage("position fen " + fen);
+      w.postMessage("go depth " + profundidade);
+    }).catch(() => resolver(null));
+  });
+}
+
+/* Progresso: além do lance atual, mostra a precisão parcial (indicativa) a
+   cada 3 posições, calculada só sobre o que já foi analisado. */
+function anProgresso(feitos, total, parciais) {
+  const cx = $("#an-prog");
+  if (!cx) return;
+  cx.hidden = false;
+  const i = $("#an-prog-i");
+  if (i) i.style.width = (total ? (feitos / total) * 100 : 0) + "%";
+  const t = $("#an-prog-txt");
+  if (!t) return;
+  let txt = `Analisando lance ${Math.min(feitos + 1, total)} de ${total}`;
+  if (parciais && parciais.length > 2 && feitos % 3 === 0) {
+    const p = anPrecisaoPartida(parciais);
+    const fmt = v => (v === null || v === undefined ? "–" : v.toFixed(0) + "%");
+    t.dataset.parcial = `Brancas ${fmt(p.w)} · Pretas ${fmt(p.b)} (parcial)`;
+  }
+  if (t.dataset.parcial) txt += ` · ${t.dataset.parcial}`;
+  t.textContent = txt;
+}
+
+/* Cada profundidade tem a sua própria chave; a de 18 mantém a chave antiga
+   para aproveitar análises já guardadas. */
+function anChave(id, prof) {
+  const p = prof || AN_PROF;
+  return "chess_analise_" + id + (p === 18 ? "" : "_d" + p);
+}
+
+function anLerCache(id) {
+  try {
+    const j = JSON.parse(localStorage.getItem(anChave(id)) || "null");
+    if (j && j.depth === AN_PROF && Array.isArray(j.cps) && j.cps.length) return j;
+  } catch (_e) { /* cache inválido */ }
+  return null;
+}
+
+function anGravarCache(id, dados) {
+  try { localStorage.setItem(anChave(id), JSON.stringify(dados)); } catch (_e) { /* sem espaço */ }
+}
+
+/* A análise usa MultiPV 1; o resto do app espera 3 linhas, então devolvemos o
+   motor ao estado original assim que a fila termina (ou é cancelada). */
+function anDevolverMotor() {
+  if (motor.w) { try { motor.w.postMessage("setoption name MultiPV value 3"); } catch (_e) { /* motor parado */ } }
+}
+
+/* Fila de análise: uma posição por vez, com barra de progresso e cancelamento. */
+async function anAnalisarPartida(fens, req) {
+  analise.cancelado = false;
+  analise.rodando = true;
+  const cps = [];
+  const bests = [];
+  const t = $("#an-prog-txt");
+  if (t) delete t.dataset.parcial;
+  for (let i = 0; i < fens.length; i++) {
+    anProgresso(i, fens.length, cps);
+    const r = await anAvaliar(fens[i]);
+    /* Duas saídas: cancelamento explícito ou outra partida assumindo a fila. */
+    if (analise.cancelado || req !== analise.req) { analise.rodando = false; anDevolverMotor(); return null; }
+    if (!r) { analise.rodando = false; anDevolverMotor(); return {erro: true}; }
+    /* O motor pontua na visão de quem joga; aqui tudo fica na visão das brancas. */
+    const brancas = fens[i].split(" ")[1] !== "b";
+    cps.push(brancas ? r.cp : -r.cp);
+    bests.push(r.best || "");
+  }
+  analise.rodando = false;
+  anDevolverMotor();
+  const cx = $("#an-prog");
+  if (cx) cx.hidden = true;
+  return {cps, bests};
+}
+
+function anPintarCards() {
+  const el = $("#an-cards");
+  if (!el) return;
+  const p = anPrecisaoPartida(analise.cps);
+  /* Mesma escala das classes dos lances, para não haver duas leituras na tela. */
+  const cor = v => (v >= 90 ? "#81b64c" : v >= 80 ? "#8fa37f" : v >= 50 ? "#f7c631" : v >= 20 ? "#e68a2e" : "#ca3431");
+  el.innerHTML = ["w", "b"].map(c => {
+    const v = p[c];
+    const nome = c === "w" ? analise.brancas : analise.pretas;
+    const pct = v === null || v === undefined ? 0 : v;
+    return `<div class="an-card">
+      <div class="an-donut" style="--an-pct:${pct.toFixed(1)};--an-cor:${cor(pct)}">
+        <span>${pct.toFixed(1)}%</span>
+      </div>
+      <div>
+        <span class="rot">Precis&atilde;o &middot; ${c === "w" ? "brancas" : "pretas"}</span>
+        <span class="nome">${escapeHtml(nome || (c === "w" ? "Brancas" : "Pretas"))}</span>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function anPintarLances() {
+  const el = $("#an-moves");
+  if (!el) return;
+  /* Com a variante ativa, a lista mostra a linha hipotética do tabuleiro. */
+  const sans = variante.ativa && analise.tb ? analise.tb.estado.sans : analise.sans;
+  if (!sans.length) { el.innerHTML = '<span class="mv-no">Partida sem lances.</span>'; return; }
+  const idx = analise.tb ? analise.tb.estado.idx : 0;
+  let out = "";
+  for (let i = 0; i < sans.length; i += 2) {
+    out += `<span><span class="mv-no">${i / 2 + 1}.</span>`;
+    for (let k = i; k < Math.min(i + 2, sans.length); k++) {
+      const hipotese = variante.ativa && k >= variante.base;
+      const c = hipotese ? null : analise.classes[k];
+      const acc = hipotese ? undefined : analise.prec[k];
+      const titulo = hipotese
+        ? "Lance da variante (hipótese)"
+        : (c ? `${c.rot}${acc === undefined ? "" : " · precisão " + acc.toFixed(1) + "%"}` : "");
+      out += ` <button type="button" class="mv${hipotese ? " var" : c ? " " + c.cls : ""}${idx === k + 1 ? " atual" : ""}"
+        data-an-ply="${k + 1}" title="${escapeHtml(titulo)}">${anIcone(c)}${escapeHtml(sans[k])}</button>`;
+    }
+    out += "</span>";
+  }
+  el.innerHTML = out;
+  anPintarLegenda();
+}
+
+function anPintarLegenda() {
+  const el = $("#an-legenda");
+  if (!el || el.dataset.pronto === "1") return;
+  el.dataset.pronto = "1";
+  el.innerHTML = AN_CLASSES
+    .map(c => `<span>${anIcone(c)}${escapeHtml(c.rot)}</span>`)
+    .join("");
+}
+
+/* Ícone da classificação na casa de destino do lance atual. */
+function anPintarIconeTabuleiro() {
+  const cx = $("#an-board");
+  if (!cx) return;
+  cx.querySelectorAll(".an-ic-board").forEach(n => n.remove());
+  if (variante.ativa || !analise.tb) return;
+  const idx = analise.tb.estado.idx;
+  if (idx < 1) return;
+  const c = analise.classes[idx - 1];
+  const uci = analise.ucis[idx - 1];
+  if (!c || !uci) return;
+  const casa = analise.tb.casa(uci.slice(2, 4));
+  if (casa) casa.insertAdjacentHTML("beforeend", anIcone(c, true));
+}
+
+function anPintarEval() {
+  const idx = analise.tb ? analise.tb.estado.idx : 0;
+  const i = $("#an-eval-i");
+  const v = $("#an-eval-v");
+  if (variante.ativa) {
+    if (variante.cp === null) { if (v) v.textContent = "…"; return; }
+    if (i) i.style.height = Math.min(98, Math.max(2, winPercent(variante.cp))) + "%";
+    if (v) v.textContent = (variante.cp >= 0 ? "+" : "") + (variante.cp / 100).toFixed(1);
+    return;
+  }
+  const cp = analise.cps.length ? analise.cps[Math.min(idx, analise.cps.length - 1)] : 0;
+  if (i) i.style.height = Math.min(98, Math.max(2, winPercent(cp))) + "%";
+  if (v) v.textContent = (cp >= 0 ? "+" : "") + (cp / 100).toFixed(1);
+}
+
+function anPintarGrafico() {
+  const cv = $("#an-chart");
+  if (!cv || !window.Chart) return;
+  const dados = analise.cps.map(c => Math.max(-10, Math.min(10, c / 100)));
+  if (analise.chart) { analise.chart.destroy(); analise.chart = null; }
+  analise.chart = new Chart(cv.getContext("2d"), {
+    type: "line",
+    data: {
+      labels: dados.map((_, i) => (i === 0 ? "ini" : String(Math.ceil(i / 2)))),
+      datasets: [{
+        data: dados, borderColor: "#d4a843", borderWidth: 2, pointRadius: 0,
+        fill: {target: {value: 0}, above: "rgba(242,242,244,.22)", below: "rgba(0,0,0,.45)"},
+        tension: .2
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {legend: {display: false}, tooltip: {callbacks: {
+        label: ctx => "avaliação " + (ctx.parsed.y >= 0 ? "+" : "") + ctx.parsed.y.toFixed(1)
+      }}},
+      scales: {
+        x: {ticks: {color: "#8a8a93", maxTicksLimit: 12}, grid: {color: "rgba(255,255,255,.05)"}},
+        y: {min: -10, max: 10, ticks: {color: "#8a8a93", stepSize: 5}, grid: {color: "rgba(255,255,255,.05)"}}
+      }
+    }
+  });
+}
+
+/* ---- Variante exploratória ----
+   O tabuleiro do replay guarda a própria linha em st.sans. Quando ela deixa de
+   ser um prefixo dos lances reais, estamos numa hipótese: nada aqui toca
+   analise.cps/classes/bests nem o localStorage. */
+function anPontoDeRamificacao() {
+  if (!analise.tb) return -1;
+  const linha = analise.tb.estado.sans;
+  const n = Math.min(linha.length, analise.sans.length);
+  for (let i = 0; i < n; i++) if (linha[i] !== analise.sans[i]) return i;
+  return linha.length > analise.sans.length ? analise.sans.length : -1;
+}
+
+function anPintarVariante() {
+  const cx = $("#an-var");
+  if (cx) cx.hidden = !variante.ativa;
+}
+
+async function anAvaliarVariante() {
+  if (!analise.tb) return;
+  const req = ++variante.req;
+  variante.cp = null;
+  anPintarEval();
+  const fen = analise.tb.estado.jogo.fen();
+  /* `semCache`: a variante não entra no cache por FEN nem no cache da partida. */
+  const r = await anAvaliar(fen, AN_PROF_VAR, true);
+  if (req !== variante.req || !variante.ativa) return;
+  if (!r) { variante.cp = 0; anPintarEval(); return; }
+  const brancas = fen.split(" ")[1] !== "b";
+  variante.cp = brancas ? r.cp : -r.cp;
+  anPintarEval();
+  anDevolverMotor();
+}
+
+function anVoltarAoReal() {
+  if (!analise.tb) return;
+  variante.req += 1;
+  variante.ativa = false;
+  variante.cp = null;
+  analise.tb.carregarLinha(analise.sans);
+  analise.tb.irPara(Math.min(variante.base, analise.sans.length));
+}
+
+function anSairDaVariante() {
+  variante.ativa = false;
+  variante.base = 0;
+  variante.cp = null;
+  variante.req += 1;
+  anPintarVariante();
+}
+
+function anSincronizar() {
+  const ramo = anPontoDeRamificacao();
+  const eraAtiva = variante.ativa;
+  if (ramo >= 0) {
+    if (!eraAtiva) variante.base = ramo;
+    variante.ativa = true;
+    anPintarVariante();
+    anPintarLances();
+    anPintarIconeTabuleiro();
+    anAvaliarVariante();
+    return;
+  }
+  if (eraAtiva) { variante.ativa = false; variante.cp = null; variante.req += 1; }
+  anPintarVariante();
+  anPintarLances();
+  anPintarEval();
+  anPintarIconeTabuleiro();
+}
+
+function anCalcularPrecisoes() {
+  analise.prec = [];
+  analise.classes = [];
+  const wps = analise.cps.map(winPercent);
+  for (let i = 0; i + 1 < wps.length; i++) {
+    const brancas = i % 2 === 0;
+    const antes = brancas ? wps[i] : 100 - wps[i];
+    const depois = brancas ? wps[i + 1] : 100 - wps[i + 1];
+    const acc = moveAccuracy(antes, depois);
+    /* Centipawns na visão de quem jogou: as regras de brilhante e de
+       oportunidade perdida falam em "melhorou/piorou para mim". */
+    const cpAntes = brancas ? analise.cps[i] : -analise.cps[i];
+    const cpDepois = brancas ? analise.cps[i + 1] : -analise.cps[i + 1];
+    analise.prec.push(acc);
+    analise.classes.push(anClassificar(
+      acc, analise.ucis[i], analise.bests[i], analise.fens[i], cpAntes, cpDepois
+    ));
+  }
+}
+
+/* Som do lance a partir do SAN. A ordem importa: "Qxf7#" é mate, não captura. */
+function anSomDoSan(san) {
+  const s = String(san || "");
+  if (s.includes("#")) return "mate";
+  if (s.includes("+")) return "xeque";
+  if (s.includes("x")) return "captura";
+  return "lance";
+}
+
+/* Navegação do replay com som. O tabuleiro só toca som em lances jogados nele,
+   e o replay apenas reposiciona as peças; por isso o som do avanço sai daqui.
+   Avançar toca o som do lance que acabou de aparecer (inclusive no clique na
+   lista, que pode pular vários); voltar toca um "Move" simples; saltos de
+   Início/Fim entram com `mudo` para não disparar som ao pular a partida toda. */
+function anIrPara(destino, mudo) {
+  if (!analise.tb) return;
+  const st = analise.tb.estado;
+  const antes = st.idx;
+  const alvo = Math.max(0, Math.min(destino, st.sans.length));
+  analise.tb.irPara(alvo);
+  if (mudo || alvo === antes) return;
+  if (alvo < antes) { tocarSom("lance"); return; }
+  tocarSom(anSomDoSan(st.sans[alvo - 1]));
+}
+
+function anPararAuto() {
+  if (analise.auto) { clearInterval(analise.auto); analise.auto = 0; }
+  const b = $("#an-play");
+  if (b) { b.innerHTML = "&#9654;&#9654;"; b.setAttribute("aria-label", "Reproduzir lances"); }
+}
+
+function anAlternarAuto() {
+  if (analise.auto) { anPararAuto(); return; }
+  if (!analise.tb) return;
+  const b = $("#an-play");
+  if (b) { b.innerHTML = "&#10073;&#10073;"; b.setAttribute("aria-label", "Pausar reprodução"); }
+  analise.auto = setInterval(() => {
+    const st = analise.tb.estado;
+    if (st.idx >= st.sans.length) { anPararAuto(); return; }
+    anIrPara(st.idx + 1);
+  }, 1000);
+}
+
+/* Monta o replay a partir do PGN e dispara (ou reaproveita) a análise do motor. */
+async function anAbrirPgn(pgn, url) {
+  const Chess = await chessReady;
+  if (!Chess) { anMsg("N&atilde;o foi poss&iacute;vel carregar o chess.js.", true); return; }
+  const g = new Chess();
+  try { g.loadPgn(pgn); } catch (_e) {
+    anMsg("N&atilde;o consegui ler o PGN desta partida.", true);
+    return;
+  }
+  const sans = g.history();
+  if (!sans.length) { anMsg("Esta partida n&atilde;o tem lances para analisar.", true); return; }
+  /* Fila antiga sempre encerrada antes de montar a nova partida. */
+  if (analise.rodando) anCancelar();
+  const cab = (typeof g.header === "function" ? g.header() : {}) || {};
+  analise.pgn = pgn;
+  analise.url = url || "";
+  analise.id = (url || "").replace(/\/+$/, "").split("/").pop() || String(sans.length) + "-" + sans.join("").length;
+  analise.sans = sans;
+  analise.brancas = cab.White || "";
+  analise.pretas = cab.Black || "";
+  analise.cps = [];
+  analise.prec = [];
+  analise.classes = [];
+  analise.bests = [];
+  analise.ucis = [];
+  analise.fens = [];
+  anSairDaVariante();
+  anPararAuto();
+  /* Limpa o resultado da partida anterior para não misturar números. */
+  const elCards = $("#an-cards");
+  if (elCards) elCards.innerHTML = "";
+  if (analise.chart) { analise.chart.destroy(); analise.chart = null; }
+
+  $("#an-painel").hidden = false;
+  anMsg(`Partida de <b>${escapeHtml(analise.brancas || "brancas")}</b> contra <b>${escapeHtml(analise.pretas || "pretas")}</b> &middot; ${sans.length} lances.`);
+
+  if (!analise.tb) {
+    analise.tb = await criarTabuleiro($("#an-board"), {
+      somenteLeitura: true, analise: false, aoMudar: () => anSincronizar()
+    });
+  }
+  if (!analise.tb) { anMsg("N&atilde;o foi poss&iacute;vel montar o tabuleiro.", true); return; }
+  /* Durante a fila o tabuleiro fica travado: um lance de teste atrapalharia o motor. */
+  analise.tb.setSomenteLeitura(true);
+  analise.tb.carregarLinha(sans);
+  analise.tb.irPara(0);
+  anPintarLances();
+
+  /* Uma FEN por posição (a inicial e a de depois de cada lance) e o UCI de
+     cada lance, usado para reconhecer o "Melhor lance". */
+  const fens = [];
+  const sim = new Chess();
+  fens.push(sim.fen());
+  sans.forEach(s => {
+    try {
+      const mv = sim.move(s);
+      if (mv) analise.ucis.push(mv.from + mv.to + (mv.promotion || ""));
+      fens.push(sim.fen());
+    } catch (_e) { /* lance fora da linha */ }
+  });
+  analise.fens = fens;
+  /* Índice de aberturas pronto antes de classificar (monta só na primeira vez). */
+  await anBookPronto();
+
+  const cache = anLerCache(analise.id);
+  if (cache) {
+    analise.cps = cache.cps;
+    analise.bests = Array.isArray(cache.bests) ? cache.bests : [];
+    anCalcularPrecisoes();
+    anPintarCards();
+    anPintarGrafico();
+    anLiberarVariante();
+    anSincronizar();
+    anMsg(`An&aacute;lise em cache (profundidade ${AN_PROF}) &middot; ${sans.length} lances.`);
+    return;
+  }
+
+  const req = ++analise.req;
+  const chamadas = analise.motorChamadas;
+  const t0 = performance.now();
+  const r = await anAnalisarPartida(fens, req);
+  if (req !== analise.req) return;
+  const cx = $("#an-prog");
+  if (cx) cx.hidden = true;
+  if (!r) { anMsg("An&aacute;lise cancelada. Clique na partida de novo para recome&ccedil;ar."); return; }
+  if (r.erro) { anMsg("Motor indispon&iacute;vel. Verifique a conex&atilde;o e tente de novo.", true); return; }
+  analise.cps = r.cps;
+  analise.bests = r.bests;
+  anCalcularPrecisoes();
+  anGravarCache(analise.id, {depth: AN_PROF, cps: r.cps, bests: r.bests});
+  anPintarCards();
+  anPintarGrafico();
+  anLiberarVariante();
+  anSincronizar();
+  const seg = ((performance.now() - t0) / 1000).toFixed(1);
+  const doCache = fens.length - (analise.motorChamadas - chamadas);
+  const aviso = doCache > 0 ? ` &middot; ${doCache} posi&ccedil;&otilde;es vieram do cache` : "";
+  anMsg(`An&aacute;lise conclu&iacute;da &middot; ${sans.length} lances &middot; profundidade ${AN_PROF} &middot; ${seg}s${aviso}.`);
+}
+
+/* Com a análise pronta o replay volta a aceitar lances: são as variantes. */
+function anLiberarVariante() {
+  if (analise.tb) analise.tb.setSomenteLeitura(false);
+}
+
+async function anCarregarPartida(alvo) {
+  if (!user()) { anMsg("Digite seu usu&aacute;rio do chess.com na barra de cima.", true); return; }
+  anCancelar();
+  anMsg("Baixando o PGN da partida&hellip;");
+  try {
+    const j = await api(`/api/game-pgn?user=${encodeURIComponent(user())}&url=${encodeURIComponent(alvo)}`);
+    if (!j.pgn) { anMsg("Esta partida n&atilde;o tem PGN dispon&iacute;vel.", true); return; }
+    await anAbrirPgn(j.pgn, j.url || alvo);
+  } catch (e) {
+    anMsg(escapeHtml(e.message), true);
+  }
+}
+
+function anCancelar() {
+  analise.cancelado = true;
+  analise.req += 1;
+  motor.req += 1;
+  if (motor.w) { try { motor.w.postMessage("stop"); } catch (_e) { /* motor já parado */ } }
+  analise.rodando = false;
+  anDevolverMotor();
+  const cx = $("#an-prog");
+  if (cx) cx.hidden = true;
+}
+
+const AN_TC = {rapid: "Rápidas", blitz: "Blitz", bullet: "Bullet", daily: "Diárias"};
+
+function anPintarJogos() {
+  const el = $("#an-lista");
+  if (!el) return;
+  if (!analise.jogos.length) {
+    el.innerHTML = '<li><span class="mv-no">Sem partidas sincronizadas &middot; use o bot&atilde;o Sincronizar na barra de cima.</span></li>';
+    return;
+  }
+  el.innerHTML = analise.jogos.map(g => {
+    const res = g.result === "win" ? "V" : g.result === "loss" ? "D" : "E";
+    const cls = g.result === "win" ? "v" : g.result === "loss" ? "d" : "e";
+    const d = new Date(g.date * 1000);
+    const data = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+    return `<li><button type="button" class="an-jogo" data-an-url="${escapeHtml(g.url || "")}">
+      <span class="res ${cls}">${res}</span>
+      <span class="op">${escapeHtml(g.opponent || "?")}</span>
+      <span class="ab">${escapeHtml(g.opening || "Abertura desconhecida")}</span>
+      <span class="dt">${escapeHtml(data)}</span>
+      <span class="tcl">${escapeHtml(AN_TC[g.time_class] || g.time_class || "")}</span>
+    </button></li>`;
+  }).join("");
+}
+
+async function anCarregarLista() {
+  const el = $("#an-lista");
+  if (!el) return;
+  if (!user()) { el.innerHTML = '<li><span class="mv-no">Digite seu usu&aacute;rio do chess.com na barra de cima.</span></li>'; return; }
+  el.innerHTML = '<li><span class="mv-no">Carregando partidas&hellip;</span></li>';
+  try {
+    const j = await api(`/api/data?user=${encodeURIComponent(user())}&days=0&time_class=all`);
+    analise.jogos = (j.games || [])
+      .filter(g => g.url)
+      .sort((a, b) => b.date - a.date)
+      .slice(0, 10);
+    anPintarJogos();
+  } catch (e) {
+    el.innerHTML = `<li><span class="mv-no">${escapeHtml(e.message)}</span></li>`;
+  }
+}
+
+function anLigarEventos() {
+  const view = $("#view-analise");
+  if (!view || view.dataset.pronto === "1") return;
+  view.dataset.pronto = "1";
+  view.addEventListener("click", ev => {
+    const jogo = ev.target.closest("[data-an-url]");
+    if (jogo) { anCarregarPartida(jogo.dataset.anUrl); return; }
+    const nav = ev.target.closest("[data-an-nav]");
+    if (nav && analise.tb) {
+      anPararAuto();
+      const st = analise.tb.estado;
+      const q = nav.dataset.anNav;
+      /* Início e Fim pulam muitos lances de uma vez: sem som. */
+      if (q === "inicio") anIrPara(0, true);
+      else if (q === "anterior") anIrPara(st.idx - 1);
+      else if (q === "proximo") anIrPara(st.idx + 1);
+      else anIrPara(st.sans.length, true);
+      return;
+    }
+    if (ev.target.closest("#an-play")) { anAlternarAuto(); return; }
+    if (ev.target.closest("#an-cancelar")) { anCancelar(); anMsg("An&aacute;lise cancelada."); return; }
+    if (ev.target.closest("#an-var-voltar")) { anPararAuto(); anVoltarAoReal(); return; }
+    const ply = ev.target.closest("[data-an-ply]");
+    if (ply && analise.tb) { anPararAuto(); anIrPara(Number(ply.dataset.anPly)); return; }
+    if (ev.target.closest("#an-ir")) anAnalisarCampo();
+  });
+  const campo = $("#an-url");
+  if (campo) campo.addEventListener("keydown", ev => {
+    if (ev.key === "Enter") { ev.preventDefault(); anAnalisarCampo(); }
+  });
+  const sel = $("#an-prof");
+  if (sel) {
+    sel.value = String(AN_PROF);
+    sel.addEventListener("change", () => {
+      const n = Number(sel.value);
+      if (AN_PROFS.indexOf(n) < 0 || n === AN_PROF) return;
+      AN_PROF = n;
+      /* Cada profundidade tem o seu cache: reabrir usa o guardado ou reanalisa. */
+      if (analise.pgn) { anCancelar(); anAbrirPgn(analise.pgn, analise.url); }
+    });
+  }
+  anLigarTeclado();
+}
+
+/* Navegação por teclado da aba (um único listener, registrado uma vez).
+   O tabuleiro já trata ←/→ quando tem o foco; aqui saímos para não andar dois
+   lances. Com a variante ativa, as setas percorrem a linha hipotética, porque
+   o próprio tabuleiro guarda essa linha. */
+let _anTeclado = false;
+function anLigarTeclado() {
+  if (_anTeclado) return;
+  _anTeclado = true;
+  document.addEventListener("keydown", ev => {
+    const view = $("#view-analise");
+    if (!view || view.hidden || !analise.tb) return;
+    if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
+    const alvo = ev.target;
+    if (alvo && alvo.closest) {
+      if (alvo.closest("input,textarea,select,[contenteditable]")) return;
+      if (alvo.closest("#an-board .chessboard")) return;   /* tratado pelo tabuleiro */
+    }
+    const st = analise.tb.estado;
+    const fim = st.sans.length;
+    if (ev.key === "ArrowRight") { ev.preventDefault(); anPararAuto(); anIrPara(st.idx + 1); }
+    else if (ev.key === "ArrowLeft") { ev.preventDefault(); anPararAuto(); anIrPara(st.idx - 1); }
+    else if (ev.key === "Home") { ev.preventDefault(); anPararAuto(); anIrPara(0, true); }
+    else if (ev.key === "End") { ev.preventDefault(); anPararAuto(); anIrPara(fim, true); }
+  });
+}
+
+function anAnalisarCampo() {
+  const campo = $("#an-url");
+  const v = (campo ? campo.value : "").trim();
+  if (!v) { anMsg("Cole a URL ou o ID de uma partida do chess.com.", true); return; }
+  const url = /^https?:\/\//i.test(v);
+  if (url && !/^https?:\/\/(www\.)?chess\.com\/[\w\-/]+\/\d+/i.test(v)) {
+    anMsg("URL inv&aacute;lida. Use um endere&ccedil;o de partida do chess.com.", true);
+    return;
+  }
+  if (!url && !/^[0-9]{3,20}$|^[0-9a-fA-F-]{20,40}$/.test(v)) {
+    anMsg("ID inv&aacute;lido. Informe o n&uacute;mero da partida ou a URL completa.", true);
+    return;
+  }
+  anCarregarPartida(v);
+}
+
+window.chessAbrirAnalise = () => {
+  anLigarEventos();
+  if (!analise.jogos.length) anCarregarLista();
+};
 
 /* Chamado ao trocar de aba: só recarrega se o filtro global mudou desde o último load(). */
 window.chessEnsureData = () => {
@@ -3167,7 +4941,8 @@ loadOpponents().catch(() => {}).then(() => load().catch(e => setStatus(e.message
     aberturas: document.getElementById("view-aberturas"),
     estudo: document.getElementById("view-estudo"),
     tabuleiro: document.getElementById("view-tabuleiro"),
-    desafios: document.getElementById("view-desafios")
+    desafios: document.getElementById("view-desafios"),
+    analise: document.getElementById("view-analise")
   };
   function show(name) {
     tabs.forEach(t => {
@@ -3187,6 +4962,7 @@ loadOpponents().catch(() => {}).then(() => load().catch(e => setStatus(e.message
     if (window.chessEnsureData) window.chessEnsureData();
     if (aba.dataset.view === "tabuleiro" && window.chessAbrirTabuleiro) window.chessAbrirTabuleiro();
     if (aba.dataset.view === "desafios" && window.chessAbrirDesafios) window.chessAbrirDesafios();
+    if (aba.dataset.view === "analise" && window.chessAbrirAnalise) window.chessAbrirAnalise();
   }));
   // Permite que o JS de dados abra a aba Aberturas ao clicar num card do painel.
   window.chessShowView = show;
