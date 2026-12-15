@@ -1,0 +1,8 @@
+chess.db
+chess.db.*
+puzzles.db
+*.db-wal
+*.db-shm
+__pycache__/
+.venv/
+_baseline_20261204/
