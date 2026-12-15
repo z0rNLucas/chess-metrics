@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 
 import requests
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, jsonify, redirect, request, send_from_directory
 from werkzeug.exceptions import HTTPException
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -112,6 +112,24 @@ CURRENT_MONTH_RE = re.compile(r"^https://api\.chess\.com/pub/player/[^/]+/games/
 LAST_CURRENT_SYNC = {}
 
 app = Flask(__name__)
+
+
+@app.after_request
+def isolamento_cross_origin(resp):
+    """Liga o isolamento cross-origin, exigido pelo SharedArrayBuffer.
+
+    Sem `crossOriginIsolated` o navegador não entrega SharedArrayBuffer e o
+    Stockfish só roda em thread única. Os dois cabeçalhos valem para todas as
+    respostas (página e API): tudo aqui é da mesma origem.
+
+    O `require-corp` bloquearia recurso de outra origem sem CORS nem
+    Cross-Origin-Resource-Policy. Os CDNs usados (cdnjs, unpkg, jsDelivr,
+    fonts.googleapis, fonts.gstatic) enviam `cross-origin`, e os `<script>` e
+    `<link>` do index.html pedem `crossorigin="anonymous"`.
+    """
+    resp.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    resp.headers.setdefault("Cross-Origin-Embedder-Policy", "require-corp")
+    return resp
 
 
 @contextmanager
@@ -450,9 +468,15 @@ def index():
     return "index.html não encontrado: coloque-o na pasta static, ao lado do app.py.", 404
 
 
-@app.get("/analysis/<game_id>")
-def analysis_page(game_id):
-    """Mesma página de `/`, aberta numa aba só para analisar uma partida.
+@app.get("/review/")
+def review_home():
+    """Página de review sem id: pede a URL ou o id da partida."""
+    return index()
+
+
+@app.get("/review/<game_id>")
+def review_page(game_id):
+    """Mesma página de `/`, aberta só para rever uma partida.
 
     O id vem da URL do chess.com (.../game/live/12345678) e precisa ser
     numérico; a página decide sozinha o que fazer quando ele não existe no
@@ -461,6 +485,18 @@ def analysis_page(game_id):
     if not ANALISE_ID_RE.match(game_id):
         return jsonify(error="Id de partida inválido. Use só números."), 400
     return index()
+
+
+@app.get("/analysis/<game_id>")
+def analysis_page(game_id):
+    """Endereço antigo da análise: redireciona em definitivo para /review/<id>.
+
+    Links já compartilhados continuam funcionando, e o 301 faz o navegador
+    guardar o endereço novo.
+    """
+    if not ANALISE_ID_RE.match(game_id):
+        return jsonify(error="Id de partida inválido. Use só números."), 400
+    return redirect("/review/" + game_id, code=301)
 
 
 @app.get("/api/opponents")

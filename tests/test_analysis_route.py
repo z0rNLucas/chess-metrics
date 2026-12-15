@@ -19,11 +19,14 @@ def client(tmp_path):
     return app.app.test_client()
 
 
-def test_analysis_id_valido_serve_o_html(client):
+def test_analysis_id_valido_vai_para_review(client):
+    """O endereço antigo virou um 301 para /review/<id>."""
     r = client.get("/analysis/12345678")
-    assert r.status_code == 200
-    assert "text/html" in r.headers.get("Content-Type", "")
-    assert b"an-board" in r.data
+    assert r.status_code == 301
+    assert r.headers["Location"].endswith("/review/12345678")
+    seguido = client.get("/analysis/12345678", follow_redirects=True)
+    assert seguido.status_code == 200
+    assert b"an-board" in seguido.data
 
 
 def test_analysis_id_com_letras_responde_400(client):

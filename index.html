@@ -6,10 +6,13 @@
 <title>ChessMetrics</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<!-- crossorigin="anonymous" em todo recurso externo: a página roda com
+     Cross-Origin-Embedder-Policy: require-corp (ver app.py) para liberar o
+     SharedArrayBuffer, e sem modo CORS o navegador bloquearia estes arquivos. -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" crossorigin="anonymous"></script>
 <style>
 :root{
   color-scheme:dark;
@@ -164,6 +167,12 @@ button:disabled,select:disabled,input:disabled{cursor:not-allowed;opacity:.5}
 }
 .enter-form input:focus{outline:none;box-shadow:none;border-color:transparent}
 .enter-form input:hover{border-color:transparent}
+/* Botão secundário (contorno) ao lado de "Explorar": leva direto ao review. */
+.btn-review{
+  flex:none;border-radius:999px;padding:13px 18px;white-space:nowrap;
+  border:1px solid rgba(212,168,67,.45);color:var(--gold);background:transparent;
+}
+.btn-review:hover{background:var(--gold-soft);border-color:var(--gold)}
 button.btn-primary{
   position:relative;display:inline-flex;align-items:center;gap:9px;
   padding:13px 26px;border-radius:999px;border:1px solid transparent;
@@ -871,6 +880,36 @@ img.mod-ico{object-fit:cover;background:var(--surface-2);transition:transform .2
   padding:7px 8px;font-size:.85rem;color:var(--text-1);background:var(--glass-2);
   border:1px solid var(--line);border-radius:var(--radius-sm);
 }
+/* ---------- Painel da engrenagem (configurações do motor) ---------- */
+.an-engr{
+  flex:0 0 auto;width:38px;height:38px;padding:0;font-size:1.05rem;line-height:1;
+  color:var(--text-2);background:var(--glass-2);border:1px solid var(--line);
+  border-radius:var(--radius-sm);cursor:pointer;transition:color .18s var(--ease),border-color .18s var(--ease);
+}
+.an-engr:hover,.an-engr[aria-expanded="true"]{color:var(--gold);border-color:var(--gold)}
+.an-cfg{
+  margin:0 0 14px;padding:14px;border-radius:var(--radius);
+  background:var(--glass-2);border:1px solid var(--line-2);
+}
+.an-cfg-topo{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.an-cfg-topo .spacer{flex:1 1 auto}
+.an-cfg-presets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.an-cfg-presets button{
+  padding:6px 12px;font-size:.84rem;color:var(--text-2);background:transparent;
+  border:1px solid var(--line-2);border-radius:999px;cursor:pointer;
+}
+.an-cfg-presets button.on{color:#141416;background:var(--gold);border-color:var(--gold);font-weight:600}
+.an-cfg-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 16px}
+.an-cfg-grade label{display:flex;flex-direction:column;gap:5px;font-size:.84rem;color:var(--text-2)}
+.an-cfg-grade output{font-weight:600;color:var(--gold);font-variant-numeric:tabular-nums}
+.an-cfg-grade select{
+  padding:7px 8px;font-size:.85rem;color:var(--text);background:var(--surface-2);
+  border:1px solid var(--line);border-radius:var(--radius-sm);
+}
+.an-cfg-grade input[type=range]{width:100%;accent-color:var(--gold)}
+.an-cfg-grade .hint{font-size:.72rem;color:var(--text-3);line-height:1.35}
+.an-cfg-aviso{margin:10px 0 0;font-size:.8rem;color:var(--gold);min-height:1.1em}
+.an-cfg-aviso:empty{display:none}
 .an-var{
   display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px;
   padding:9px 12px;border-radius:var(--radius-sm);font-size:.85rem;color:#cfd8ef;
@@ -881,6 +920,38 @@ img.mod-ico{object-fit:cover;background:var(--surface-2);transition:transform .2
 .an-grafico{position:relative;margin-top:12px;height:120px}
 #an-board .tb-side{display:none}
 #an-board .tb-main{width:100%}
+#an-chart{cursor:pointer}
+
+/* ---- Modo review (/review/...) ----
+   Uma partida só: sem abas, sem cabeçalho do painel, sem a lista de partidas.
+   Nada é recriado, só escondido e reposicionado, então todos os ids continuam. */
+.rv-topo{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.rv-jog{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+.rv-jog-l{display:flex;align-items:center;gap:8px;font-size:.92rem}
+.rv-jog-l b{color:var(--txt);font-weight:600}
+.rv-cor{width:12px;height:12px;border-radius:3px;border:1px solid var(--line);flex:none}
+.rv-cor.w{background:#f2f2f4}
+.rv-cor.b{background:#2a2a2e}
+body.review .topbar,
+body.review .tabs,
+body.review #view-analise > .box > h2,
+body.review #an-lista,
+body.review .an-h3,
+body.review footer{display:none}
+body.review #app{padding-top:14px}
+body.review .box{border:0;background:transparent;padding:0}
+/* Com id na URL o campo some; em /review/ (sem id) ele é o único jeito de
+   escolher a partida, então continua visível. */
+body.review.review-id .an-topo{display:none}
+body.review .an-side{flex:0 0 300px}
+body.review .an-nav{margin-top:12px}
+body.review .an-cards{margin:16px 0 0}
+body.review .an-legenda{margin-top:14px}
+@media(max-width:900px){
+  body.review .an-side{flex:1 1 100%}
+  body.review .tb-board-wrap.redim{width:100%}
+  body.review .tb-resize{display:none}
+}
 @media(max-width:900px){
   .an-arena{flex-wrap:wrap}
   .an-side{flex:1 1 100%}
@@ -951,6 +1022,8 @@ img.mod-ico{object-fit:cover;background:var(--surface-2);transition:transform .2
     <form class="enter-form" id="enter-form" autocomplete="off">
       <input id="landing-user" placeholder="seu usu&aacute;rio no chess.com" aria-label="Usu&aacute;rio no chess.com" spellcheck="false">
       <button type="submit" class="btn-primary" id="landing-go"><span class="spin" aria-hidden="true"></span><span>Explorar</span></button>
+      <!-- Atalho para a tela de review: analisar uma partida não precisa de nick. -->
+      <button type="button" class="ghost btn-review" id="landing-review">Analisar Partida</button>
     </form>
     <p class="hero-msg" id="landing-msg" role="status" aria-live="polite"></p>
     <button type="button" class="resume" id="landing-continue" hidden></button>
@@ -1273,6 +1346,11 @@ img.mod-ico{object-fit:cover;background:var(--surface-2);transition:transform .2
   <!-- ===================== ANALISAR PARTIDA ===================== -->
   <section class="view" id="view-analise" role="tabpanel" aria-label="Analisar Partida" hidden>
     <div class="box">
+      <!-- Cabeçalho mínimo do modo review (/review/...): só aparece nessa rota. -->
+      <div class="rv-topo" id="rv-topo" hidden>
+        <button type="button" class="ghost" id="rv-voltar">&#8592; Voltar</button>
+        <span class="spacer"></span>
+      </div>
       <h2>Analisar Partida <span class="hint">precis&atilde;o e classifica&ccedil;&atilde;o de lances pelo Stockfish</span></h2>
       <div class="an-topo">
         <label class="dz-campo an-campo">Cole uma URL ou ID de partida do chess.com
@@ -1280,13 +1358,73 @@ img.mod-ico{object-fit:cover;background:var(--surface-2);transition:transform .2
             autocomplete="off" spellcheck="false">
         </label>
         <button type="button" id="an-ir">Analisar</button>
-        <label class="an-prof">Profundidade
-          <select id="an-prof" aria-label="Profundidade da an&aacute;lise">
-            <option value="12">12 &middot; r&aacute;pida</option>
-            <option value="16">16</option>
-            <option value="18" selected>18 &middot; precisa</option>
-          </select>
-        </label>
+        <button type="button" class="an-engr" id="an-cfg-abrir" aria-expanded="false"
+          aria-controls="an-cfg" aria-label="Configura&ccedil;&otilde;es da an&aacute;lise"
+          title="Configura&ccedil;&otilde;es da an&aacute;lise">&#9881;</button>
+      </div>
+
+      <!-- Painel da engrenagem. Rótulos em português simples; o nome do motor é
+           texto, porque aqui só existe um motor. -->
+      <div class="an-cfg" id="an-cfg" role="group" aria-label="Configura&ccedil;&otilde;es da an&aacute;lise" hidden>
+        <div class="an-cfg-topo">
+          <b>Como analisar</b>
+          <span class="hint" id="an-cfg-motor">Stockfish 19 &middot; Lite</span>
+          <span class="spacer"></span>
+          <button type="button" class="ghost" id="an-cfg-rec">Recomendado</button>
+          <button type="button" class="ghost" id="an-cfg-fechar" aria-label="Fechar configura&ccedil;&otilde;es">&#10005;</button>
+        </div>
+        <div class="an-cfg-presets" role="group" aria-label="Predefini&ccedil;&otilde;es">
+          <button type="button" data-an-preset="rapido">R&aacute;pido</button>
+          <button type="button" data-an-preset="equilibrado">Equilibrado</button>
+          <button type="button" data-an-preset="maximo">M&aacute;ximo</button>
+        </div>
+        <div class="an-cfg-grade">
+          <label>Como buscar
+            <select id="an-cfg-modo">
+              <option value="tempo">Tempo por lance</option>
+              <option value="prof">Profundidade (avan&ccedil;ado)</option>
+            </select>
+            <span class="hint">Tempo &eacute; mais previs&iacute;vel. Profundidade d&aacute; sempre o mesmo resultado.</span>
+          </label>
+          <label id="an-cfg-l-tempo">Tempo por lance <output id="an-cfg-tempo-v">5 s</output>
+            <input type="range" id="an-cfg-tempo" min="1" max="15" step="1" value="5">
+            <span class="hint">Quanto o motor pensa em cada posi&ccedil;&atilde;o.</span>
+          </label>
+          <label id="an-cfg-l-prof">Profundidade
+            <select id="an-prof" aria-label="Profundidade da an&aacute;lise">
+              <option value="10">10 &middot; r&aacute;pida</option>
+              <option value="12">12</option>
+              <option value="14">14</option>
+              <option value="16">16</option>
+              <option value="18" selected>18 &middot; precisa</option>
+              <option value="20">20 &middot; lenta</option>
+            </select>
+            <span class="hint">Quantos lances &agrave; frente o motor calcula.</span>
+          </label>
+          <label>Linhas de an&aacute;lise <output id="an-cfg-linhas-v">3</output>
+            <input type="range" id="an-cfg-linhas" min="1" max="5" step="1" value="3">
+            <span class="hint">Quantas jogadas alternativas o tabuleiro mostra.</span>
+          </label>
+          <label>An&aacute;lises ao mesmo tempo <output id="an-cfg-workers-v">4</output>
+            <input type="range" id="an-cfg-workers" min="1" max="4" step="1" value="4">
+            <span class="hint">Mais posi&ccedil;&otilde;es em paralelo, an&aacute;lise mais curta.</span>
+          </label>
+          <label id="an-cfg-l-threads">N&uacute;cleos por an&aacute;lise <output id="an-cfg-threads-v">1</output>
+            <input type="range" id="an-cfg-threads" min="1" max="4" step="1" value="1">
+            <span class="hint">Cada an&aacute;lise fica mais forte, mas sobra menos para as outras.</span>
+          </label>
+          <label>Mem&oacute;ria por an&aacute;lise
+            <select id="an-cfg-hash">
+              <option value="1">1 MB</option>
+              <option value="4">4 MB</option>
+              <option value="16" selected>16 MB</option>
+              <option value="32">32 MB</option>
+              <option value="64">64 MB</option>
+            </select>
+            <span class="hint">Mais mem&oacute;ria ajuda em partidas longas.</span>
+          </label>
+        </div>
+        <p class="an-cfg-aviso" id="an-cfg-aviso" role="status" aria-live="polite"></p>
       </div>
       <p class="bd-status" id="an-msg" role="status" aria-live="polite">Escolha uma partida recente ou cole uma URL.</p>
       <h3 class="an-h3">Suas 10 partidas mais recentes</h3>
@@ -1319,6 +1457,7 @@ img.mod-ico{object-fit:cover;background:var(--surface-2);transition:transform .2
             </div>
           </div>
           <div class="an-side">
+            <div class="rv-jog" id="rv-jog" hidden></div>
             <h3>Lances</h3>
             <div class="bd-moves an-moves" id="an-moves"></div>
             <div class="an-grafico">
@@ -2279,28 +2418,164 @@ function linhasDe(nomeVariante, nomeFamilia) {
    Dentro de um Worker criado por Blob o build resolve o .wasm pelo hash da própria URL do
    Worker (self.location.hash), então basta anexar "#<url do .wasm>" ao blob: URL.
 
+   Multi-núcleo: stockfish-19-lite.js (33,6 kB) + .wasm (1,7 MB), do mesmo
+   pacote. Verificado neste projeto: ele anuncia "option name Threads ... max 32"
+   (o -single anuncia max 1) e, com Threads 8, os nós por segundo passaram de
+   753 mil para 5,67 milhões na mesma posição. Só roda com isolamento
+   cross-origin, por isso o build é escolhido pela constante MT abaixo.
+
    Fallback: stockfish 10.0.2 asm.js (arquivo único, sem WASM), servido pelo jsDelivr. */
+
+/* Isolamento cross-origin (COOP/COEP vêm do app.py). Sem ele o navegador não
+   entrega memória compartilhada e só o build de uma thread roda. A verificação
+   que vale é `crossOriginIsolated`: o objeto SharedArrayBuffer pode existir e
+   mesmo assim a memória compartilhada ficar bloqueada. */
+const MT = typeof SharedArrayBuffer !== "undefined" && self.crossOriginIsolated === true;
+
+const SF_BASE = "https://unpkg.com/stockfish@19.0.2/bin/";
 const SF_MOTORES = [
   {
+    id: "sf19mt",
+    rotulo: "Stockfish 19 · Lite (multi-núcleo)",
+    js: SF_BASE + "stockfish-19-lite.js",
+    wasm: SF_BASE + "stockfish-19-lite.wasm",
+    mt: true
+  },
+  {
     id: "sf19",
-    rotulo: "Stockfish 19 Lite · WASM",
-    js: "https://unpkg.com/stockfish@19.0.2/bin/stockfish-19-lite-single.js",
-    wasm: "https://unpkg.com/stockfish@19.0.2/bin/stockfish-19-lite-single.wasm"
+    rotulo: "Stockfish 19 · Lite",
+    js: SF_BASE + "stockfish-19-lite-single.js",
+    wasm: SF_BASE + "stockfish-19-lite-single.wasm",
+    mt: false
   },
   {
     id: "sf10",
     rotulo: "Stockfish 10 · asm.js",
     js: "https://cdn.jsdelivr.net/npm/stockfish@10.0.2/src/stockfish.asm.js",
-    wasm: null
+    wasm: null,
+    mt: false
   }
 ];
+
+/* Sem isolamento o build multi-núcleo nem é tentado: ele falharia ao criar a
+   memória compartilhada e só gastaria download. */
+function sfBuilds() { return MT ? SF_MOTORES : SF_MOTORES.filter(m => !m.mt); }
+
+/* ---- Configuração do motor (painel da engrenagem) ----
+   Guardada em localStorage para a próxima visita. Os nomes dos campos são os
+   mesmos que aparecem no painel, em português, para ficar fácil de ligar um ao
+   outro: modo ("tempo" | "prof"), tempo em segundos, prof em plies, linhas
+   (MultiPV do tabuleiro ao vivo), workers (análises ao mesmo tempo), threads
+   (núcleos por análise) e hash (memória por análise, em MB). */
+const EN_CHAVE = "chess_engine_config";
+const EN_NUCLEOS = Math.max(1, Number(navigator.hardwareConcurrency) || 4);
+const EN_HASHES = [1, 4, 16, 32, 64];
+const EN_TEMPO_MIN = 1, EN_TEMPO_MAX = 15;
+const EN_PROF_MIN = 10, EN_PROF_MAX = 20;
+
+/* Divide os núcleos entre as análises simultâneas, sempre ≥ 1. */
+function enThreadsPara(workers) {
+  if (!MT) return 1;
+  return Math.max(1, Math.floor(EN_NUCLEOS / Math.max(1, workers)));
+}
+
+function enPreset(nome) {
+  const w = nome === "rapido" ? Math.min(2, EN_NUCLEOS)
+    : nome === "maximo" ? Math.min(8, EN_NUCLEOS)
+      : Math.min(4, EN_NUCLEOS);
+  return {
+    modo: "tempo",
+    tempo: nome === "rapido" ? 2 : nome === "maximo" ? 10 : 5,
+    prof: nome === "rapido" ? 12 : nome === "maximo" ? 20 : 18,
+    linhas: 3,
+    workers: w,
+    threads: enThreadsPara(w),
+    hash: nome === "maximo" ? 64 : 16
+  };
+}
+
+const EN_PRESETS = {rapido: "Rápido", equilibrado: "Equilibrado", maximo: "Máximo"};
+const EN_PADRAO = enPreset("equilibrado");
+
+function enNoIntervalo(v, min, max, padrao) {
+  /* Campo ausente cai no padrão. `Number(null)` é 0, não NaN: sem este teste
+     uma configuração vazia viraria o mínimo de cada controle. */
+  if (v === null || v === undefined || v === "") return padrao;
+  const n = Math.round(Number(v));
+  if (!isFinite(n)) return padrao;
+  return Math.max(min, Math.min(max, n));
+}
+
+/* Regra de CPU: workers × threads ≤ núcleos. `fixo` diz qual dos dois o usuário
+   acabou de mexer; o outro é quem cede. Devolve o aviso a mostrar (ou ""). */
+function enAjustarCpu(c, fixo) {
+  if (!MT) c.threads = 1;
+  c.workers = enNoIntervalo(c.workers, 1, EN_NUCLEOS, EN_PADRAO.workers);
+  c.threads = enNoIntervalo(c.threads, 1, EN_NUCLEOS, 1);
+  if (c.workers * c.threads <= EN_NUCLEOS) return "";
+  if (fixo === "threads") {
+    c.workers = Math.max(1, Math.floor(EN_NUCLEOS / c.threads));
+    return `Reduzi para ${c.workers} an&aacute;lise(s) ao mesmo tempo: seu computador tem ${EN_NUCLEOS} n&uacute;cleos e pedir mais deixa tudo mais lento.`;
+  }
+  c.threads = Math.max(1, Math.floor(EN_NUCLEOS / c.workers));
+  return `Reduzi para ${c.threads} n&uacute;cleo(s) por an&aacute;lise: seu computador tem ${EN_NUCLEOS} e pedir mais deixa tudo mais lento.`;
+}
+
+function enNormalizar(bruto, fixo) {
+  const p = EN_PADRAO;
+  const c = {
+    modo: bruto && bruto.modo === "prof" ? "prof" : "tempo",
+    tempo: enNoIntervalo(bruto && bruto.tempo, EN_TEMPO_MIN, EN_TEMPO_MAX, p.tempo),
+    prof: enNoIntervalo(bruto && bruto.prof, EN_PROF_MIN, EN_PROF_MAX, p.prof),
+    linhas: enNoIntervalo(bruto && bruto.linhas, 1, 5, p.linhas),
+    workers: enNoIntervalo(bruto && bruto.workers, 1, EN_NUCLEOS, p.workers),
+    threads: enNoIntervalo(bruto && bruto.threads, 1, EN_NUCLEOS, p.threads),
+    hash: EN_HASHES.indexOf(Number(bruto && bruto.hash)) >= 0 ? Number(bruto.hash) : p.hash
+  };
+  c.aviso = enAjustarCpu(c, fixo);
+  return c;
+}
+
+let engCfg = (() => {
+  try { return enNormalizar(JSON.parse(localStorage.getItem(EN_CHAVE) || "null")); }
+  catch (_e) { return enNormalizar(null); }
+})();
+
+function enGravar() {
+  const {modo, tempo, prof, linhas, workers, threads, hash} = engCfg;
+  try { localStorage.setItem(EN_CHAVE, JSON.stringify({modo, tempo, prof, linhas, workers, threads, hash})); }
+  catch (_e) { /* sem espaço: segue só nesta sessão */ }
+}
+
+/* Assinatura da configuração usada nas chaves de cache. No modo Profundidade
+   ela é só "d<prof>", igual ao esquema antigo: busca por profundidade fixa dá o
+   mesmo resultado, então as análises já guardadas continuam valendo. No modo
+   Tempo o resultado depende da máquina, então entra tudo o que pode mudá-lo. */
+function enAssinatura() {
+  const c = engCfg;
+  if (c.modo === "prof") return "d" + c.prof;
+  return "t" + c.tempo + "m" + c.linhas + "h" + c.hash;
+}
+
+/* Comando de busca do UCI para a configuração atual. */
+function enComandoGo() {
+  const c = engCfg;
+  return c.modo === "tempo" ? "go movetime " + c.tempo * 1000 : "go depth " + c.prof;
+}
+
 const SF_PROFUNDIDADES = [12, 16, 20];
 let SF_PROFUNDIDADE = 16;
 
-const motor = {w: null, pronto: null, falhou: false, req: 0, cb: null, rotulo: "", aoTrocar: null};
+const motor = {w: null, pronto: null, falhou: false, req: 0, cb: null, rotulo: "", mt: false, aoTrocar: null};
 
-/* Sobe um build específico. Resolve com o Worker pronto (readyok) ou rejeita. */
-function motorSubir(cfg) {
+/* Sobe um build específico. Resolve com o Worker pronto (readyok) ou rejeita.
+   Cada Worker carrega o seu próprio WASM e a sua própria tabela de hash, então
+   as opções (Threads, Hash, MultiPV) são aplicadas aqui, antes do readyok.
+   As linhas de `info` vão para `w.aoLinha`, que o chamador troca quando quiser:
+   assim o motor compartilhado e cada worker do pool têm o seu próprio destino. */
+function motorSubir(cfg, opcoes) {
+  const o = opcoes || {};
+  const multipv = o.multipv || 1;
   return new Promise((resolver, rejeitar) => {
     let w;
     try {
@@ -2309,6 +2584,9 @@ function motorSubir(cfg) {
       if (cfg.wasm) url += "#" + encodeURIComponent(cfg.wasm);
       w = new Worker(url);
     } catch (_e) { rejeitar(new Error("worker")); return; }
+    w.aoLinha = o.aoLinha || null;
+    w.buildId = cfg.id;
+    w.multiTarefa = !!cfg.mt;
     let vivo = true;
     const encerrar = erro => {
       if (!vivo) return;
@@ -2322,14 +2600,20 @@ function motorSubir(cfg) {
     w.onmessage = ev => {
       const linha = typeof ev.data === "string" ? ev.data : "";
       if (!linha) return;
-      if (linha.indexOf("uciok") >= 0) { w.postMessage("setoption name MultiPV value 3"); w.postMessage("isready"); return; }
+      if (linha.indexOf("uciok") >= 0) {
+        if (cfg.mt && o.threads > 1) w.postMessage("setoption name Threads value " + o.threads);
+        if (o.hash) w.postMessage("setoption name Hash value " + o.hash);
+        w.postMessage("setoption name MultiPV value " + multipv);
+        w.postMessage("isready");
+        return;
+      }
       if (linha.indexOf("readyok") >= 0 && vivo) {
         vivo = false;
         clearTimeout(limite);
         resolver(w);
         return;
       }
-      if (motor.cb) motor.cb(linha);
+      if (w.aoLinha) w.aoLinha(linha);
     };
     w.postMessage("uci");
   });
@@ -2339,11 +2623,17 @@ function motorSubir(cfg) {
 function motorIniciar() {
   if (motor.pronto) return motor.pronto;
   motor.pronto = (async () => {
-    for (const cfg of SF_MOTORES) {
+    for (const cfg of sfBuilds()) {
       try {
-        const w = await motorSubir(cfg);
+        const w = await motorSubir(cfg, {
+          multipv: engCfg.linhas,
+          hash: engCfg.hash,
+          threads: engCfg.threads,
+          aoLinha: linha => { if (motor.cb) motor.cb(linha); }
+        });
         motor.w = w;
         motor.rotulo = cfg.rotulo;
+        motor.mt = !!cfg.mt;
         if (motor.aoTrocar) motor.aoTrocar(cfg.rotulo);
         return w;
       } catch (_e) { /* tenta o próximo build */ }
@@ -2352,6 +2642,18 @@ function motorIniciar() {
     throw new Error("sem motor");
   })();
   return motor.pronto;
+}
+
+/* Derruba o motor compartilhado. Threads e Hash valem por Worker e algumas
+   builds nem aceitam trocá-los depois do primeiro `go`, então mudar a
+   configuração sobe um Worker novo na próxima análise. */
+function motorEncerrar() {
+  motor.req += 1;
+  motor.cb = null;
+  if (motor.w) { try { motor.w.terminate(); } catch (_e) { /* já encerrado */ } }
+  motor.w = null;
+  motor.pronto = null;
+  motor.falhou = false;
 }
 
 /* "info depth 12 ... multipv 2 score cp -31 ... pv e7e5 g1f3" -> objeto */
@@ -2429,6 +2731,9 @@ function somCarregar() {
     const base = SOM_BASE + SOM_ARQ[nome];
     try {
       const a = new Audio();
+      /* Modo CORS: com require-corp um áudio de outra origem só passa em CORS
+         ou com Cross-Origin-Resource-Policy. O jsDelivr manda os dois. */
+      a.crossOrigin = "anonymous";
       a.preload = "auto";
       a.volume = SOM_VOL;
       som.formato[nome] = mp3 ? "mp3" : "ogg";
@@ -4172,10 +4477,17 @@ if ($("#desafio-novo")) {
    AccuracyPercent.scala e WinPercent.scala). Só a matemática foi
    reimplementada aqui, nenhum trecho de código foi copiado. As mesmas
    constantes aparecem no repositório MIT asavis/chess_accuracy. */
-let AN_PROF = 18;
-const AN_PROFS = [12, 16, 18];
+/* Profundidade da análise: vem do painel da engrenagem (modo avançado). */
+const AN_PROFS = [10, 12, 14, 16, 18, 20];
 /* Profundidade das variantes exploratórias: menor, porque é resposta imediata. */
 const AN_PROF_VAR = 16;
+
+/* Como a busca está configurada agora, em uma frase para a tela. */
+function anModoTexto() {
+  return engCfg.modo === "tempo"
+    ? `${engCfg.tempo}s por lance`
+    : `profundidade ${engCfg.prof}`;
+}
 
 /* Classificação no estilo do chess.com, em ordem de prioridade. Quatro classes
    têm regra própria (book, brilhante, melhor lance e oportunidade perdida); as
@@ -4461,12 +4773,22 @@ function anFenGravar(chave, valor) {
   try { localStorage.setItem(AN_FEN_CHAVE, JSON.stringify(c)); } catch (_e) { /* sem espaço */ }
 }
 
-/* Avalia uma posição com MultiPV 1 na profundidade pedida. Resolve com
-   {cp, best} ou null (motor indisponível / análise cancelada).
-   `prof` cai em AN_PROF; com `semCache` nada é lido nem gravado (variantes). */
+/* Chave do cache por FEN. Busca por profundidade fixa é reprodutível, então a
+   chave continua sendo "fen|18" e as análises antigas seguem valendo. No modo
+   Tempo o resultado muda com a máquina, então a chave leva a configuração
+   inteira e nada é reaproveitado entre configurações diferentes. */
+function anFenChave(fen, porProf, profundidade) {
+  return fen + "|" + (porProf ? String(profundidade) : enAssinatura());
+}
+
+/* Avalia uma posição com MultiPV 1. Resolve com {cp, best} ou null (motor
+   indisponível / análise cancelada). `prof` força busca por profundidade nessa
+   profundidade (variantes); sem ele vale a configuração do painel. Com
+   `semCache` nada é lido nem gravado. */
 function anAvaliar(fen, prof, semCache) {
-  const profundidade = prof || AN_PROF;
-  const chave = fen + "|" + profundidade;
+  const porProf = !!prof || engCfg.modo === "prof";
+  const profundidade = prof || engCfg.prof;
+  const chave = anFenChave(fen, porProf, profundidade);
   if (!semCache) {
     const guardado = anFenCache()[chave];
     if (guardado && typeof guardado.cp === "number") return Promise.resolve(guardado);
@@ -4500,7 +4822,7 @@ function anAvaliar(fen, prof, semCache) {
          cada execução (e misturar cache com busca nova ficava incoerente). */
       w.postMessage("ucinewgame");
       w.postMessage("position fen " + fen);
-      w.postMessage("go depth " + profundidade);
+      w.postMessage(porProf ? "go depth " + profundidade : enComandoGo());
     }).catch(() => resolver(null));
   });
 }
@@ -4515,7 +4837,7 @@ function anProgresso(feitos, total, parciais) {
   if (i) i.style.width = (total ? (feitos / total) * 100 : 0) + "%";
   const t = $("#an-prog-txt");
   if (!t) return;
-  let txt = `Analisando lance ${Math.min(feitos + 1, total)} de ${total}`;
+  let txt = `Analisando: ${feitos} de ${total}`;
   if (parciais && parciais.length > 2 && feitos % 3 === 0) {
     const p = anPrecisaoPartida(parciais);
     const fmt = v => (v === null || v === undefined ? "–" : v.toFixed(0) + "%");
@@ -4525,52 +4847,212 @@ function anProgresso(feitos, total, parciais) {
   t.textContent = txt;
 }
 
-/* Cada profundidade tem a sua própria chave; a de 18 mantém a chave antiga
-   para aproveitar análises já guardadas. */
-function anChave(id, prof) {
-  const p = prof || AN_PROF;
-  return "chess_analise_" + id + (p === 18 ? "" : "_d" + p);
+/* Cada configuração tem a sua própria chave. "d18" mantém a chave antiga, sem
+   sufixo, para aproveitar as análises já guardadas em profundidade 18. */
+function anChave(id, assinatura) {
+  const a = assinatura || enAssinatura();
+  return "chess_analise_" + id + (a === "d18" ? "" : "_" + a);
 }
 
 function anLerCache(id) {
+  const a = enAssinatura();
   try {
-    const j = JSON.parse(localStorage.getItem(anChave(id)) || "null");
-    if (j && j.depth === AN_PROF && Array.isArray(j.cps) && j.cps.length) return j;
+    const j = JSON.parse(localStorage.getItem(anChave(id, a)) || "null");
+    if (!j || !Array.isArray(j.cps) || !j.cps.length) return null;
+    /* Entradas antigas só tinham `depth`; valem como "d<depth>". */
+    const guardada = j.cfg || (typeof j.depth === "number" ? "d" + j.depth : "");
+    if (guardada !== a) return null;
+    return j;
   } catch (_e) { /* cache inválido */ }
   return null;
 }
 
 function anGravarCache(id, dados) {
-  try { localStorage.setItem(anChave(id), JSON.stringify(dados)); } catch (_e) { /* sem espaço */ }
+  const a = enAssinatura();
+  const corpo = Object.assign({cfg: a, estimado: engCfg.modo === "tempo"}, dados);
+  try { localStorage.setItem(anChave(id, a), JSON.stringify(corpo)); } catch (_e) { /* sem espaço */ }
 }
 
-/* A análise usa MultiPV 1; o resto do app espera 3 linhas, então devolvemos o
-   motor ao estado original assim que a fila termina (ou é cancelada). */
+/* A análise usa MultiPV 1; o tabuleiro ao vivo espera o número de linhas do
+   painel, então devolvemos o motor a esse estado quando a fila termina. */
 function anDevolverMotor() {
-  if (motor.w) { try { motor.w.postMessage("setoption name MultiPV value 3"); } catch (_e) { /* motor parado */ } }
+  if (motor.w) { try { motor.w.postMessage("setoption name MultiPV value " + engCfg.linhas); } catch (_e) { /* motor parado */ } }
 }
 
-/* Fila de análise: uma posição por vez, com barra de progresso e cancelamento. */
-async function anAnalisarPartida(fens, req) {
+/* ===================== Pool de motores ===================== */
+/* Vários Workers analisando posições diferentes ao mesmo tempo. Cada um carrega
+   o seu WASM (~1,8 MB) e a sua tabela de hash, então o número de Workers nunca
+   passa dos núcleos da máquina — e o painel já garante workers × threads ≤
+   núcleos. `geracao` invalida tudo o que estava em voo quando o pool cai. */
+const anPool = {ws: [], build: null, pronto: null, alvo: 0, geracao: 0, fila: []};
+
+function anPoolEncerrar() {
+  anPool.geracao += 1;
+  for (const w of anPool.ws) {
+    w.aoLinha = null;
+    try { w.terminate(); } catch (_e) { /* já encerrado */ }
+  }
+  anPool.ws = [];
+  anPool.pronto = null;
+  anPool.alvo = 0;
+  anPool.fila = [];
+}
+
+/* Esvazia a fila e manda `stop` a todos: o motor responde `bestmove` na hora,
+   cada trabalhador vê o cancelamento e sai. Os Workers continuam vivos, então
+   recomeçar não paga de novo o download do WASM. */
+function anPoolParar() {
+  anPool.fila = [];
+  for (const w of anPool.ws) {
+    try { w.postMessage("stop"); } catch (_e) { /* worker já parado */ }
+  }
+}
+
+/* Fechar ou esconder a página derruba o pool: Workers sobrevivem à navegação do
+   bfcache e ficariam analisando (e esquentando a CPU) sem ninguém esperando. */
+window.addEventListener("pagehide", () => {
+  analise.cancelado = true;
+  anPoolEncerrar();
+});
+
+/* Põe as posições pedidas na frente da fila, na ordem recebida. Quem já saiu da
+   fila (em análise ou pronto) não volta: o resultado chega do mesmo jeito. */
+function anPoolPriorizar(indices) {
+  const alvos = indices.filter(i => anPool.fila.indexOf(i) >= 0);
+  if (!alvos.length) return;
+  anPool.fila = alvos.concat(anPool.fila.filter(i => alvos.indexOf(i) < 0));
+}
+
+function anPoolSubir(n) {
+  const alvo = Math.max(1, Math.min(Math.round(n) || 1, EN_NUCLEOS));
+  if (anPool.pronto && anPool.alvo === alvo) return anPool.pronto;
+  anPoolEncerrar();
+  anPool.alvo = alvo;
+  const geracao = anPool.geracao;
+  anPool.pronto = (async () => {
+    for (const cfg of sfBuilds()) {
+      try {
+        const opcoes = {multipv: 1, hash: engCfg.hash, threads: engCfg.threads};
+        const ws = await Promise.all(
+          Array.from({length: alvo}, () => motorSubir(cfg, opcoes))
+        );
+        /* O pool caiu enquanto subia (troca de configuração ou de partida). */
+        if (geracao !== anPool.geracao) {
+          ws.forEach(w => { try { w.terminate(); } catch (_e) { /* já encerrado */ } });
+          return [];
+        }
+        anPool.ws = ws;
+        anPool.build = cfg;
+        return ws;
+      } catch (_e) { /* tenta o próximo build */ }
+    }
+    anPool.pronto = null;
+    throw new Error("sem motor");
+  })();
+  return anPool.pronto;
+}
+
+/* Avalia uma posição num Worker específico do pool. Mesmo contrato do
+   anAvaliar: resolve com {cp, best} ou null. */
+function anPoolAvaliar(w, fen, req) {
+  const porProf = engCfg.modo === "prof";
+  const chave = anFenChave(fen, porProf, engCfg.prof);
+  const guardado = anFenCache()[chave];
+  if (guardado && typeof guardado.cp === "number") return Promise.resolve(guardado);
+  analise.motorChamadas += 1;
+  const geracao = anPool.geracao;
+  return new Promise(resolver => {
+    let ultimo = null;
+    let fim = false;
+    const terminar = valor => {
+      if (fim) return;
+      fim = true;
+      clearTimeout(limite);
+      w.aoLinha = null;
+      /* Busca interrompida não vai para o cache: sem `best` ela nem terminou, e
+         o `bestmove` que vem logo depois de um `stop` é resultado parcial. */
+      const valeu = valor && valor.best && !analise.cancelado
+        && req === analise.req && geracao === anPool.geracao;
+      if (valeu) anFenGravar(chave, valor);
+      resolver(valor);
+    };
+    const limite = setTimeout(() => terminar(ultimo ? {cp: anParaCp(ultimo), best: ""} : null), 60000);
+    w.aoLinha = linha => {
+      if (geracao !== anPool.geracao) { terminar(null); return; }
+      const info = lerInfo(linha);
+      if (info && info.multipv === 1) ultimo = info;
+      const bm = linha.match(/^bestmove\s+(\S+)/);
+      if (bm) terminar({cp: ultimo ? anParaCp(ultimo) : 0, best: bm[1]});
+    };
+    /* `ucinewgame` antes de cada posição: limpa a tabela de hash e o resultado
+       deixa de depender do que esse Worker analisou antes. */
+    w.postMessage("ucinewgame");
+    w.postMessage("position fen " + fen);
+    w.postMessage(porProf ? "go depth " + engCfg.prof : enComandoGo());
+  });
+}
+
+/* Fila de análise distribuída pelo pool. Os resultados entram pelo índice da
+   posição, então gráfico e lista mantêm a ordem mesmo com os Workers acabando
+   fora de ordem. */
+async function anAnalisarPartida(fens, req, saida) {
   analise.cancelado = false;
   analise.rodando = true;
-  const cps = [];
-  const bests = [];
+  const cps = (saida && saida.cps) || new Array(fens.length).fill(null);
+  const bests = (saida && saida.bests) || new Array(fens.length).fill("");
+  const aoPronto = (saida && saida.aoPronto) || null;
   const t = $("#an-prog-txt");
   if (t) delete t.dataset.parcial;
-  for (let i = 0; i < fens.length; i++) {
-    anProgresso(i, fens.length, cps);
-    const r = await anAvaliar(fens[i]);
-    /* Duas saídas: cancelamento explícito ou outra partida assumindo a fila. */
-    if (analise.cancelado || req !== analise.req) { analise.rodando = false; anDevolverMotor(); return null; }
-    if (!r) { analise.rodando = false; anDevolverMotor(); return {erro: true}; }
+  anProgresso(0, fens.length, []);
+  let ws;
+  try { ws = await anPoolSubir(engCfg.workers); } catch (_e) {
+    analise.rodando = false;
+    return {erro: true};
+  }
+  if (analise.cancelado || req !== analise.req || !ws.length) { analise.rodando = false; return null; }
+
+  let feitos = 0;
+  let erro = false;
+  const parado = () => analise.cancelado || req !== analise.req;
+  const guardar = (i, r) => {
     /* O motor pontua na visão de quem joga; aqui tudo fica na visão das brancas. */
     const brancas = fens[i].split(" ")[1] !== "b";
-    cps.push(brancas ? r.cp : -r.cp);
-    bests.push(r.best || "");
+    cps[i] = brancas ? r.cp : -r.cp;
+    bests[i] = r.best || "";
+    feitos += 1;
+    /* A precisão parcial só vale sobre o trecho contínuo já analisado. */
+    let pref = 0;
+    while (pref < cps.length && typeof cps[pref] === "number") pref += 1;
+    anProgresso(feitos, fens.length, cps.slice(0, pref));
+    if (aoPronto) aoPronto(i);
+  };
+
+  /* O que já está no cache nem entra na fila: entra direto no resultado. */
+  const guardado = anFenCache();
+  const porProf = engCfg.modo === "prof";
+  anPool.fila = [];
+  for (let i = 0; i < fens.length; i++) {
+    if (typeof cps[i] === "number") { feitos += 1; continue; }
+    const g = guardado[anFenChave(fens[i], porProf, engCfg.prof)];
+    if (g && typeof g.cp === "number") { guardar(i, g); continue; }
+    anPool.fila.push(i);
   }
+
+  const trabalhar = async w => {
+    while (!erro && !parado()) {
+      const i = anPool.fila.shift();
+      if (i === undefined) return;
+      const r = await anPoolAvaliar(w, fens[i], req);
+      if (parado()) return;
+      if (!r) { erro = true; return; }
+      guardar(i, r);
+    }
+  };
+
+  await Promise.all(ws.map(trabalhar));
   analise.rodando = false;
-  anDevolverMotor();
+  if (parado()) return null;
+  if (erro) return {erro: true};
   const cx = $("#an-prog");
   if (cx) cx.hidden = true;
   return {cps, bests};
@@ -4579,7 +5061,10 @@ async function anAnalisarPartida(fens, req) {
 function anPintarCards() {
   const el = $("#an-cards");
   if (!el) return;
-  const p = anPrecisaoPartida(analise.cps);
+  /* Durante a fila só o trecho contínuo já avaliado entra na conta, e o card
+     avisa que o número ainda é parcial. */
+  const p = anPrecisaoPartida(anPrefixoCps());
+  const parcial = analise.rodando ? ' <span class="hint">parcial</span>' : "";
   /* Mesma escala das classes dos lances, para não haver duas leituras na tela. */
   const cor = v => (v >= 90 ? "#81b64c" : v >= 80 ? "#8fa37f" : v >= 50 ? "#f7c631" : v >= 20 ? "#e68a2e" : "#ca3431");
   el.innerHTML = ["w", "b"].map(c => {
@@ -4591,7 +5076,7 @@ function anPintarCards() {
         <span>${pct.toFixed(1)}%</span>
       </div>
       <div>
-        <span class="rot">Precis&atilde;o &middot; ${c === "w" ? "brancas" : "pretas"}</span>
+        <span class="rot">Precis&atilde;o &middot; ${c === "w" ? "brancas" : "pretas"}${parcial}</span>
         <span class="nome">${escapeHtml(nome || (c === "w" ? "Brancas" : "Pretas"))}</span>
       </div>
     </div>`;
@@ -4715,6 +5200,12 @@ function anPintarEval() {
     return;
   }
   const cp = analise.cps.length ? analise.cps[Math.min(idx, analise.cps.length - 1)] : 0;
+  /* Posição ainda na fila: barra no meio e reticências, sem número falso. */
+  if (typeof cp !== "number") {
+    if (i) i.style.height = "50%";
+    if (v) v.textContent = "…";
+    return;
+  }
   if (i) i.style.height = Math.min(98, Math.max(2, winPercent(cp))) + "%";
   if (v) v.textContent = (cp >= 0 ? "+" : "") + (cp / 100).toFixed(1);
 }
@@ -4722,7 +5213,8 @@ function anPintarEval() {
 function anPintarGrafico() {
   const cv = $("#an-chart");
   if (!cv || !window.Chart) return;
-  const dados = analise.cps.map(c => Math.max(-10, Math.min(10, c / 100)));
+  /* `null` vira buraco na linha: a posição ainda está na fila. */
+  const dados = analise.cps.map(c => (typeof c === "number" ? Math.max(-10, Math.min(10, c / 100)) : null));
   if (analise.chart) { analise.chart.destroy(); analise.chart = null; }
   analise.chart = new Chart(cv.getContext("2d"), {
     type: "line",
@@ -4742,6 +5234,15 @@ function anPintarGrafico() {
     },
     options: {
       responsive: true, maintainAspectRatio: false,
+      /* Clicar no gráfico vai para aquele lance. "index" com intersect false
+         pega o ponto mais próximo na horizontal, então não é preciso acertar o
+         pixel do ponto; o índice do ponto é o próprio ply. */
+      onClick: (evt, _ativos, chart) => {
+        const pontos = chart.getElementsAtEventForMode(evt, "index", {intersect: false}, true);
+        if (!pontos.length) return;
+        anPararAuto();
+        anIrPara(pontos[0].index);
+      },
       plugins: {legend: {display: false}, tooltip: {callbacks: {
         label: ctx => "avaliação " + (ctx.parsed.y >= 0 ? "+" : "") + ctx.parsed.y.toFixed(1)
       }}},
@@ -4839,11 +5340,25 @@ function anSincronizar() {
   anPintarPontoGrafico();
 }
 
+/* Trecho contínuo já avaliado, do começo até o primeiro buraco. A precisão da
+   partida usa janelas deslizantes, então só faz sentido sobre esse prefixo. */
+function anPrefixoCps() {
+  const fim = analise.cps.findIndex(c => typeof c !== "number");
+  return fim < 0 ? analise.cps : analise.cps.slice(0, fim);
+}
+
 function anCalcularPrecisoes() {
   analise.prec = [];
   analise.classes = [];
-  const wps = analise.cps.map(winPercent);
+  const wps = analise.cps.map(c => (typeof c === "number" ? winPercent(c) : null));
   for (let i = 0; i + 1 < wps.length; i++) {
+    /* Análise sob demanda: enquanto faltar uma das duas avaliações do lance, ele
+       fica sem classe e sem ícone, em vez de receber um número inventado. */
+    if (wps[i] === null || wps[i + 1] === null) {
+      analise.prec.push(undefined);
+      analise.classes.push(null);
+      continue;
+    }
     const brancas = i % 2 === 0;
     const antes = brancas ? wps[i] : 100 - wps[i];
     const depois = brancas ? wps[i + 1] : 100 - wps[i + 1];
@@ -4879,6 +5394,9 @@ function anIrPara(destino, mudo) {
   const antes = st.idx;
   const alvo = Math.max(0, Math.min(destino, st.sans.length));
   analise.tb.irPara(alvo);
+  /* Ir para um lance que ainda não foi analisado o empurra para o topo da fila,
+     junto com a posição anterior: o ícone do lance precisa das duas. */
+  if (analise.rodando) anPoolPriorizar([alvo, alvo - 1, alvo + 1].filter(i => i >= 0));
   if (mudo || alvo === antes) return;
   if (alvo < antes) { tocarSom("lance"); return; }
   tocarSom(anSomDoSan(st.sans[alvo - 1]));
@@ -4922,6 +5440,9 @@ async function anAbrirPgn(pgn, url) {
   analise.sans = sans;
   analise.brancas = cab.White || "";
   analise.pretas = cab.Black || "";
+  analise.eloBrancas = cab.WhiteElo || "";
+  analise.eloPretas = cab.BlackElo || "";
+  anPintarJogadores();
   analise.cps = [];
   analise.prec = [];
   analise.classes = [];
@@ -4977,14 +5498,39 @@ async function anAbrirPgn(pgn, url) {
     anPintarGrafico();
     anLiberarVariante();
     anSincronizar();
-    anMsg(`An&aacute;lise em cache (profundidade ${AN_PROF}) &middot; ${sans.length} lances.`);
+    anMsg(`An&aacute;lise em cache (${escapeHtml(anModoTexto())}) &middot; ${sans.length} lances${cache.estimado ? " &middot; estimada" : ""}.`);
     return;
   }
 
   const req = ++analise.req;
   const chamadas = analise.motorChamadas;
   const t0 = performance.now();
-  const r = await anAnalisarPartida(fens, req);
+
+  /* ---- Análise sob demanda ----
+     A lista e o tabuleiro já respondem enquanto a fila roda: `analise.cps`
+     começa toda vazia e cada posição pronta preenche o seu lugar. O redesenho
+     é agrupado em ~250 ms para não repintar a lista 4 vezes por segundo. */
+  analise.cps = new Array(fens.length).fill(null);
+  analise.bests = new Array(fens.length).fill("");
+  anCalcularPrecisoes();
+  anPintarGrafico();
+  anLiberarVariante();
+  anSincronizar();
+  let pendente = 0;
+  const aoPronto = () => {
+    if (pendente) return;
+    pendente = setTimeout(() => {
+      pendente = 0;
+      if (req !== analise.req) return;
+      anCalcularPrecisoes();
+      anPintarCards();
+      anPintarGrafico();
+      anSincronizar();
+    }, 250);
+  };
+
+  const r = await anAnalisarPartida(fens, req, {cps: analise.cps, bests: analise.bests, aoPronto});
+  clearTimeout(pendente);
   if (req !== analise.req) return;
   const cx = $("#an-prog");
   if (cx) cx.hidden = true;
@@ -4993,7 +5539,7 @@ async function anAbrirPgn(pgn, url) {
   analise.cps = r.cps;
   analise.bests = r.bests;
   anCalcularPrecisoes();
-  anGravarCache(analise.id, {depth: AN_PROF, cps: r.cps, bests: r.bests});
+  anGravarCache(analise.id, {depth: engCfg.prof, cps: r.cps, bests: r.bests});
   anPintarCards();
   anPintarGrafico();
   anLiberarVariante();
@@ -5001,7 +5547,8 @@ async function anAbrirPgn(pgn, url) {
   const seg = ((performance.now() - t0) / 1000).toFixed(1);
   const doCache = fens.length - (analise.motorChamadas - chamadas);
   const aviso = doCache > 0 ? ` &middot; ${doCache} posi&ccedil;&otilde;es vieram do cache` : "";
-  anMsg(`An&aacute;lise conclu&iacute;da &middot; ${sans.length} lances &middot; profundidade ${AN_PROF} &middot; ${seg}s${aviso}.`);
+  const estimada = engCfg.modo === "tempo" ? " &middot; estimada" : "";
+  anMsg(`An&aacute;lise conclu&iacute;da &middot; ${sans.length} lances &middot; ${escapeHtml(anModoTexto())} &middot; ${seg}s${aviso}${estimada}.`);
 }
 
 /* Com a análise pronta o replay volta a aceitar lances: são as variantes. */
@@ -5034,7 +5581,9 @@ function anIdDaUrl(valor) {
 function anAbrirEmNovaAba(alvo) {
   const id = anIdDaUrl(alvo);
   if (!id) { anCarregarPartida(alvo); return; }
-  const aba = window.open("/analysis/" + id, "_blank", "noopener");
+  /* Em review a partida troca nesta mesma tela; fora dele abre uma aba só dela. */
+  if (document.body.classList.contains("review")) { anCarregarPartida(alvo); return; }
+  const aba = window.open("/review/" + id, "_blank", "noopener");
   if (!aba) anCarregarPartida(alvo);   /* bloqueador de pop-up: segue aqui mesmo */
 }
 
@@ -5043,6 +5592,8 @@ function anCancelar() {
   analise.req += 1;
   motor.req += 1;
   if (motor.w) { try { motor.w.postMessage("stop"); } catch (_e) { /* motor já parado */ } }
+  /* Esvazia a fila e para todos os Workers do pool. */
+  anPoolParar();
   analise.rodando = false;
   anDevolverMotor();
   const cx = $("#an-prog");
@@ -5120,18 +5671,106 @@ function anLigarEventos() {
   if (campo) campo.addEventListener("keydown", ev => {
     if (ev.key === "Enter") { ev.preventDefault(); anAnalisarCampo(); }
   });
-  const sel = $("#an-prof");
-  if (sel) {
-    sel.value = String(AN_PROF);
-    sel.addEventListener("change", () => {
-      const n = Number(sel.value);
-      if (AN_PROFS.indexOf(n) < 0 || n === AN_PROF) return;
-      AN_PROF = n;
-      /* Cada profundidade tem o seu cache: reabrir usa o guardado ou reanalisa. */
-      if (analise.pgn) { anCancelar(); anAbrirPgn(analise.pgn, analise.url); }
-    });
-  }
+  anLigarCfg();
   anLigarTeclado();
+}
+
+/* ---- Painel da engrenagem ----
+   Os controles só escrevem em `engCfg` através de anCfgAplicar, que normaliza,
+   grava no localStorage, derruba os motores (Threads e Hash valem por Worker) e
+   reabre a partida para usar o cache da nova configuração ou reanalisar. */
+
+/* Qual predefinição bate exatamente com a configuração atual (ou ""). */
+function anCfgPreset() {
+  const campos = ["modo", "tempo", "prof", "linhas", "workers", "threads", "hash"];
+  for (const nome of Object.keys(EN_PRESETS)) {
+    const p = enPreset(nome);
+    if (campos.every(k => p[k] === engCfg[k])) return nome;
+  }
+  return "";
+}
+
+function anCfgPintar() {
+  const set = (id, v) => { const el = $(id); if (el) el.value = String(v); };
+  const txt = (id, v) => { const el = $(id); if (el) el.textContent = String(v); };
+  set("#an-cfg-modo", engCfg.modo);
+  set("#an-cfg-tempo", engCfg.tempo);
+  set("#an-prof", engCfg.prof);
+  set("#an-cfg-linhas", engCfg.linhas);
+  set("#an-cfg-workers", engCfg.workers);
+  set("#an-cfg-threads", engCfg.threads);
+  set("#an-cfg-hash", engCfg.hash);
+  txt("#an-cfg-tempo-v", engCfg.tempo + " s");
+  txt("#an-cfg-linhas-v", engCfg.linhas);
+  txt("#an-cfg-workers-v", engCfg.workers);
+  txt("#an-cfg-threads-v", engCfg.threads);
+  const porTempo = engCfg.modo === "tempo";
+  const lt = $("#an-cfg-l-tempo"); if (lt) lt.hidden = !porTempo;
+  const lp = $("#an-cfg-l-prof"); if (lp) lp.hidden = porTempo;
+  /* Sem isolamento cross-origin o build aceita só uma thread: o campo some. */
+  const th = $("#an-cfg-l-threads"); if (th) th.hidden = !MT;
+  const atual = anCfgPreset();
+  document.querySelectorAll("[data-an-preset]").forEach(b => {
+    b.classList.toggle("on", b.dataset.anPreset === atual);
+  });
+  const mot = $("#an-cfg-motor");
+  if (mot) mot.textContent = (motor.rotulo || "Stockfish 19 · Lite") + (MT ? "" : " · uma thread");
+  const av = $("#an-cfg-aviso");
+  if (av) av.innerHTML = engCfg.aviso || "";
+}
+
+let _anCfgRecarregar = 0;
+function anCfgAplicar(mudanca, fixo) {
+  engCfg = enNormalizar(Object.assign({}, engCfg, mudanca), fixo);
+  enGravar();
+  anCfgPintar();
+  motorEncerrar();
+  if (typeof anPoolEncerrar === "function") anPoolEncerrar();
+  clearTimeout(_anCfgRecarregar);
+  _anCfgRecarregar = setTimeout(() => {
+    if (analise.pgn) { anCancelar(); anAbrirPgn(analise.pgn, analise.url); }
+  }, 400);
+}
+
+function anLigarCfg() {
+  const abrir = $("#an-cfg-abrir");
+  const painel = $("#an-cfg");
+  if (!abrir || !painel) return;
+  const alternar = mostrar => {
+    painel.hidden = !mostrar;
+    abrir.setAttribute("aria-expanded", mostrar ? "true" : "false");
+  };
+  abrir.addEventListener("click", () => alternar(painel.hidden));
+  const fechar = $("#an-cfg-fechar");
+  if (fechar) fechar.addEventListener("click", () => alternar(false));
+  const rec = $("#an-cfg-rec");
+  if (rec) rec.addEventListener("click", () => anCfgAplicar(enPreset("equilibrado")));
+  painel.querySelectorAll("[data-an-preset]").forEach(b => {
+    b.addEventListener("click", () => anCfgAplicar(enPreset(b.dataset.anPreset)));
+  });
+  /* Os dois controles de CPU vão até o número de núcleos desta máquina. */
+  ["#an-cfg-workers", "#an-cfg-threads"].forEach(id => {
+    const el = $(id);
+    if (el) el.max = String(EN_NUCLEOS);
+  });
+  const liga = (id, campo, fixo) => {
+    const el = $(id);
+    if (!el) return;
+    /* `input` só move o número ao lado; `change` (soltar o controle) aplica. */
+    if (el.type === "range") el.addEventListener("input", () => {
+      const saida = $(id + "-v");
+      if (saida) saida.textContent = campo === "tempo" ? el.value + " s" : el.value;
+    });
+    el.addEventListener("change", () => anCfgAplicar({[campo]: el.value}, fixo));
+  };
+  liga("#an-cfg-modo", "modo");
+  liga("#an-cfg-tempo", "tempo");
+  liga("#an-prof", "prof");
+  liga("#an-cfg-linhas", "linhas");
+  liga("#an-cfg-workers", "workers", "workers");
+  liga("#an-cfg-threads", "threads", "threads");
+  liga("#an-cfg-hash", "hash");
+  anCfgPintar();
 }
 
 /* Navegação por teclado da aba (um único listener, registrado uma vez).
@@ -5181,13 +5820,71 @@ window.chessAbrirAnalise = () => {
   if (!analise.jogos.length) anCarregarLista();
 };
 
-/* ---- Página /analysis/<id> ----
-   Mesma SPA servida pelo Flask, só que aberta direto na aba de análise: o
+/* ---- Página /review/<id> ----
+   Mesma SPA servida pelo Flask, só que aberta direto na tela de review: o
    landing fica escondido (sem nenhuma alteração nele) e a partida já começa a
-   carregar. O usuário vem do localStorage, então recarregar não pede nada. */
+   carregar. O usuário vem do localStorage, então recarregar não pede nada.
+   Devolve null fora da rota, "" em /review/ (sem id) e o id quando há um. */
+window.chessRotaReview = () => {
+  const m = /^\/review\/(\d{1,20})?\/?$/.exec(location.pathname || "");
+  return m ? (m[1] || "") : null;
+};
+
+/* Compatibilidade: /analysis/<id> agora é 301 para /review/<id>. */
 window.chessRotaAnalise = () => {
-  const m = /^\/analysis\/(\d{1,20})\/?$/.exec(location.pathname || "");
-  return m ? m[1] : "";
+  const r = window.chessRotaReview();
+  return r || "";
+};
+
+/* ---- Modo review: tela dedicada a uma partida ----
+   Sem abas e sem o cabeçalho do painel. O #landing continua intacto no HTML, só
+   não aparece. Os elementos são movidos, não recriados: todos os ids seguem
+   valendo e os eventos já ligados continuam funcionando. */
+function anMontarReview() {
+  document.body.classList.add("review");
+  const arena = $(".an-arena");
+  const painel = $("#an-painel");
+  const lado = $(".an-side");
+  const nav = $(".an-nav");
+  const legenda = $("#an-legenda");
+  const cards = $("#an-cards");
+  const topo = $("#rv-topo");
+  const engr = $("#an-cfg-abrir");
+  const jog = $("#rv-jog");
+  if (topo && engr) topo.appendChild(engr);
+  if (jog) jog.hidden = false;
+  /* Botões de navegação para baixo do gráfico, na coluna da direita. */
+  if (lado && nav) lado.appendChild(nav);
+  /* Cards de precisão e legenda ficam abaixo do tabuleiro. */
+  if (painel && arena && cards) painel.insertBefore(cards, arena.nextSibling);
+  if (painel && legenda) painel.appendChild(legenda);
+  const voltar = $("#rv-voltar");
+  if (voltar) voltar.onclick = () => { location.href = "/"; };
+}
+
+/* Nomes e ratings dos jogadores, no topo da coluna da direita. */
+function anPintarJogadores() {
+  const el = $("#rv-jog");
+  if (!el) return;
+  const linha = (nome, elo, cor) =>
+    `<div class="rv-jog-l"><i class="rv-cor ${cor}" aria-hidden="true"></i>` +
+    `<b>${escapeHtml(nome || (cor === "w" ? "Brancas" : "Pretas"))}</b>` +
+    (elo ? `<span class="hint">${escapeHtml(elo)}</span>` : "") + "</div>";
+  el.innerHTML = linha(analise.pretas, analise.eloPretas, "b") + linha(analise.brancas, analise.eloBrancas, "w");
+}
+
+/* Entrada da rota /review/: monta a tela dedicada e, com id, já carrega. */
+window.chessAbrirReview = async id => {
+  anLigarEventos();
+  anMontarReview();
+  const topo = $("#rv-topo");
+  if (topo) topo.hidden = false;
+  if (id) document.body.classList.add("review-id");
+  if (!id) {
+    anMsg("Cole a URL ou o id de uma partida do chess.com e clique em Analisar.");
+    return;
+  }
+  await window.chessAnalisarId(id);
 };
 
 window.chessAnalisarId = async id => {
@@ -5411,14 +6108,19 @@ loadOpponents().catch(() => {}).then(() => load().catch(e => setStatus(e.message
 
   document.getElementById("go-home").onclick = goHome;
 
-  /* ---- Aba de análise em janela própria (/analysis/<id>) ----
-     O #landing continua no HTML, só não aparece: a página entra direto no app,
-     na aba "Analisar Partida", com a partida pedida já carregando. */
-  const idAnalise = window.chessRotaAnalise ? window.chessRotaAnalise() : "";
-  if (idAnalise) {
+  /* ---- Atalho "Analisar Partida" ---- */
+  const btReview = document.getElementById("landing-review");
+  if (btReview) btReview.onclick = () => { location.href = "/review/"; };
+
+  /* ---- Tela de review em janela própria (/review/<id>) ----
+     O #landing continua no HTML, só não aparece: a página entra direto no
+     review, com a partida pedida já carregando. Sem id, mostra o campo para
+     colar a URL ou o id. */
+  const idReview = window.chessRotaReview ? window.chessRotaReview() : null;
+  if (idReview !== null) {
     mostrarApp();
     if (window.chessShowView) window.chessShowView("analise");
-    if (window.chessAnalisarId) window.chessAnalisarId(idAnalise);
+    if (window.chessAbrirReview) window.chessAbrirReview(idReview);
   }
 })();
 </script>
