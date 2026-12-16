@@ -58,6 +58,20 @@ py scripts/importar_puzzles.py --csv-zst caminho/lichess_db_puzzle.csv.zst --tod
 O script nunca escreve em `chess.db` e sempre grava num arquivo temporário antes
 de substituir o banco em uso.
 
+### Base de aberturas (opcional)
+
+A classificação *Book move* fica muito melhor com a base de aberturas do Lichess
+(CC0, 3.865 linhas). Sem ela o app usa um mini book embutido, com as linhas
+principais até cerca do sexto lance.
+
+```bash
+py scripts/importar_aberturas.py --baixar
+```
+
+Gera `aberturas.db` (~2 MB), consultado somente leitura. O app também cria
+sozinho um `analises.db`, onde guarda as análises já feitas (chave: partida +
+configuração do motor) para reabrir uma revisão sem rodar o Stockfish de novo.
+
 ## Como rodar
 
 ```bash
@@ -100,6 +114,8 @@ Os testes usam sempre um banco temporário; nunca tocam no seu `chess.db`.
 
 - **Puzzles e fórmula de precisão:** [Lichess](https://lichess.org) — base de
   puzzles em CC0 e o cálculo de *accuracy* publicado pelo projeto lila (MIT)
+- **Base de aberturas:** [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings)
+  (CC0 1.0 — domínio público)
 - **Motor:** [Stockfish](https://stockfishchess.org) (GPL-3.0)
 - **Regras no cliente:** [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause)
 - **Gráficos:** [Chart.js](https://www.chartjs.org) (MIT)

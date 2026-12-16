@@ -129,6 +129,168 @@
     if (lado) lado.classList.toggle("rs-on", cheio && !raiz.hidden);
     const b = raiz.nextElementSibling;
     if (b && b.classList.contains("rs-reabrir")) b.hidden = !(cheio && raiz.hidden);
+    fases();
+  }
+
+  /* Batch 7, item 7: "antes" do Start Review (resumo + gráfico) e "depois"
+     (jogadores, relógio, top 3, súmula). Só classes na arena; o CSS esconde e revela. */
+  function fases() {
+    const arena = document.querySelector(".an-arena");
+    if (!arena) return;
+    const review = document.body.classList.contains("review");
+    const raiz = estado.ultimo ? estado.ultimo.raiz : document.getElementById("an-resumo");
+    const cheio = !!raiz && raiz.childElementCount > 0;
+    const carregando = document.body.classList.contains("rs-carregando");
+    const pre = review && (carregando || (cheio && !raiz.hidden));
+    arena.classList.toggle("rv-pre", pre);
+    arena.classList.toggle("rv-pos", review && !pre && cheio && raiz.hidden);
+  }
+
+  /* ---------- Batch 7, item 8: painel de carregamento ----------
+     Citações conferidas em fonte publicada (livro ou artigo); a fonte vai junto.
+     Traduções do original estão marcadas. Nada de provérbio sem autor. */
+  const CITACOES = [
+    ["Pawns are the soul of chess.", "François-André Danican Philidor", "L’Analyze des Échecs (1749), transl."],
+    ["Chess, like love, like music, has the power to make men happy.", "Siegbert Tarrasch", "The Game of Chess (1931), preface"],
+    ["Mistrust is the most necessary characteristic of the chess player.", "Siegbert Tarrasch", "The Game of Chess (1931)"],
+    ["He who fears an isolated queen’s pawn should give up chess.", "Siegbert Tarrasch", "quoted in I. Chernev, The Most Instructive Games of Chess Ever Played (1965)"],
+    ["On the chessboard, lies and hypocrisy do not survive long.", "Emanuel Lasker", "Lasker’s Manual of Chess"],
+    ["To play for a draw, at any rate with White, is to some degree a crime against chess.", "Mikhail Tal", "The Life and Games of Mikhail Tal"],
+    ["I like to say that the attacker always has the advantage.", "Garry Kasparov", "How Life Imitates Chess (2007)"],
+    ["The public must come to see that chess is a violent sport. Chess is mental torture.", "Garry Kasparov", "quoted by Martin Amis, Independent on Sunday (1995)"],
+    ["Tactics flow from a positionally superior game.", "Bobby Fischer", "My 60 Memorable Games (1969)"],
+    ["Chess problems are the hymn-tunes of mathematics.", "G. H. Hardy", "A Mathematician’s Apology, §10"],
+    ["I’m absolutely convinced that in chess – although it remains a game – there is nothing accidental.", "Tigran Petrosian", "quoted in A. Zographos, Music and Chess (2017)"],
+    ["They say my chess games should be more interesting. I could be more interesting – and also lose.", "Tigran Petrosian", "quoted in D. Sirlin, Playing to Win (2005)"],
+    ["It is not only the most delightful and scientific, but the most moral of amusements.", "Paul Morphy", "Testimonials to Paul Morphy (1859)"],
+    ["It is eminently and emphatically the philosopher’s game.", "Paul Morphy", "Testimonials to Paul Morphy (1859)"],
+    ["Life is a kind of chess, in which we have often points to gain.", "Benjamin Franklin", "The Morals of Chess (1786)"],
+    ["[Chess] is, in its essential tendency, a gymnasium of the mind.", "Peter Pratt", "Studies of Chess (1803), p. iii"],
+    ["The mistakes are all there, waiting to be made.", "Savielly Tartakower", "Die Hypermoderne Schachpartie (1924), transl."]
+  ];
+  const TROCA_MS = 6000, FADE_MS = 380;
+  const carga = {el: null, timer: 0, i: 0, ligado: false};
+  const semMovimento = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function analisando() {
+    const p = document.getElementById("an-prog");
+    return !!p && !p.hidden && document.body.classList.contains("review") && !!document.querySelector(".an-side");
+  }
+
+  function pintarCitacao() {
+    const box = carga.el;
+    if (!box) return;
+    const [txt, autor, fonte] = CITACOES[carga.i % CITACOES.length];
+    box.querySelector(".rs-cit-txt").textContent = `“${txt}”`;
+    box.querySelector(".rs-cit-autor").textContent = autor;
+    box.querySelector(".rs-cit-fonte").textContent = fonte;
+  }
+
+  function trocarCitacao() {
+    const fig = carga.el && carga.el.querySelector(".rs-cit");
+    if (!fig) return;
+    carga.i = (carga.i + 1) % CITACOES.length;
+    if (semMovimento()) { pintarCitacao(); return; }
+    fig.classList.add("saindo");
+    setTimeout(() => { pintarCitacao(); fig.classList.remove("saindo"); }, FADE_MS);
+  }
+
+  function montarCarga(lado) {
+    if (carga.el && carga.el.isConnected) {
+      if (carga.el.parentElement !== lado) lado.insertBefore(carga.el, lado.firstChild);
+      return carga.el;
+    }
+    const box = el("section", "rs-load");
+    box.setAttribute("aria-labelledby", "rs-load-h");
+    box.setAttribute("aria-busy", "true");
+    const head = el("div", "rs-head");
+    const h = el("h2", "rs-titulo");
+    h.id = "rs-load-h";
+    h.append("Analyzing the ", el("em", "", "game"), "…");
+    head.append(iconeSumula(), h);
+
+    const linhaNum = el("div", "rs-load-num");
+    linhaNum.append(el("b", "rs-load-pct", "0%"), el("span", "rs-load-pos", ""));
+    const barra = el("div", "rs-load-barra");
+    barra.setAttribute("role", "progressbar");
+    barra.setAttribute("aria-label", "Analysis progress");
+    barra.setAttribute("aria-valuemin", "0");
+    barra.setAttribute("aria-valuemax", "100");
+    barra.appendChild(el("i"));
+
+    const fig = el("figure", "rs-cit");
+    const bq = el("blockquote");
+    bq.appendChild(el("p", "rs-cit-txt"));
+    const cap = el("figcaption");
+    cap.append(el("span", "rs-cit-autor"), el("cite", "rs-cit-fonte"));
+    fig.append(bq, cap);
+
+    const cancelar = el("button", "rs-load-cancel", "Cancel analysis");
+    cancelar.type = "button";
+    cancelar.addEventListener("click", () => {
+      const b = document.getElementById("an-cancelar");
+      if (b) b.click();
+    });
+
+    box.append(head, linhaNum, barra, fig, cancelar);
+    lado.insertBefore(box, lado.firstChild);
+    carga.el = box;
+    carga.i = Math.floor(Math.random() * CITACOES.length);
+    pintarCitacao();
+    return box;
+  }
+
+  /* Percentual real: o mesmo que a Eve põe na barra dela (#an-prog-i). */
+  function atualizarProgresso() {
+    const box = carga.el;
+    if (!box) return;
+    const i = document.getElementById("an-prog-i");
+    let pct = i ? parseFloat(i.style.width) : 0;
+    if (!Number.isFinite(pct)) pct = 0;
+    pct = Math.max(0, Math.min(100, pct));
+    box.querySelector(".rs-load-barra > i").style.width = pct.toFixed(1) + "%";
+    box.querySelector(".rs-load-barra").setAttribute("aria-valuenow", String(Math.round(pct)));
+    box.querySelector(".rs-load-pct").textContent = Math.floor(pct) + "%";
+    const t = document.getElementById("an-prog-txt");
+    const m = t ? /(\d+)\s+of\s+(\d+)/.exec(t.textContent || "") : null;
+    box.querySelector(".rs-load-pos").textContent = m ? `${m[1]} of ${m[2]} positions` : "";
+  }
+
+  function sincronizarCarga() {
+    const on = analisando();
+    document.body.classList.toggle("rs-carregando", on);
+    if (on) {
+      const box = montarCarga(document.querySelector(".an-side"));
+      box.hidden = false;
+      atualizarProgresso();
+      if (!carga.timer) carga.timer = setInterval(trocarCitacao, TROCA_MS);
+    } else {
+      if (carga.el) carga.el.hidden = true;
+      if (carga.timer) { clearInterval(carga.timer); carga.timer = 0; }
+      /* Fim (ou cancelamento): volta o resumo com os números que existirem. */
+      const u = estado.ultimo;
+      if (carga.ligado && u && u.raiz.isConnected) {
+        let d = u.dados;
+        try {
+          const novo = typeof window.chessReviewResumo === "function" ? window.chessReviewResumo() : null;
+          if (novo && novo.w && novo.b) d = novo;
+        } catch (_e) { /* mantém o último */ }
+        carga.ligado = false;
+        pintar(u.raiz, d, u.opcoes);
+      }
+    }
+    carga.ligado = on;
+    fases();
+  }
+
+  function vigiarCarga() {
+    const p = document.getElementById("an-prog");
+    if (!p) return;
+    const obs = new MutationObserver(() => sincronizarCarga());
+    obs.observe(p, {attributes: true, attributeFilter: ["hidden"], subtree: true, childList: true, characterData: true});
+    const i = document.getElementById("an-prog-i");
+    if (i) obs.observe(i, {attributes: true, attributeFilter: ["style"]});
+    sincronizarCarga();
   }
 
   function dispensar(raiz, chave) {
@@ -146,6 +308,9 @@
     encaixar(raiz);
     botaoReabrir(raiz);
     vigiar(raiz);
+    /* Batch 7, item 8: com a análise rodando, a coluna mostra só o painel de
+       carregamento (nada de número parcial). O resumo volta quando ela termina. */
+    if (analisando()) { sincronizarCarga(); return true; }
 
     const pw = num(d.w.precisao), pb = num(d.b.precisao);
     const calc = pw === null && pb === null;
@@ -294,4 +459,6 @@
   }
 
   window.chessResumoVisual = {pintar};
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", vigiarCarga);
+  else vigiarCarga();
 })();

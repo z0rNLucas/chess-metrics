@@ -1,3 +1,5 @@
+import json
+import math
 import os
 import random
 import re
@@ -23,6 +25,17 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 DB = os.environ.get("CHESS_DB", os.path.join(BASE, "chess.db"))
 # Base de puzzles do Lichess (CC0), gerada por scripts/importar_puzzles.py.
 PUZZLES_DB = os.environ.get("PUZZLES_DB", os.path.join(BASE, "puzzles.db"))
+# Cache das análises do Stockfish, gravado pelo próprio front. Arquivo à parte:
+# chess.db (partidas sincronizadas) não é tocado por este caminho.
+ANALISES_DB = os.environ.get("ANALISES_DB", os.path.join(BASE, "analises.db"))
+# Base de aberturas do Lichess (CC0), gerada por scripts/importar_aberturas.py.
+ABERTURAS_DB = os.environ.get("ABERTURAS_DB", os.path.join(BASE, "aberturas.db"))
+#: Build do motor que produziu os números guardados; entra na chave do cache.
+MOTOR_BUILD = "stockfish-19-lite-single"
+#: Teto do JSON de uma análise guardada (uma partida longa dá ~60 KB).
+ANALISE_MAX_BYTES = 400_000
+#: Posições aceitas numa consulta ao book de aberturas.
+BOOK_MAX_POSICOES = 400
 PUZZLE_RATING_MIN = 400
 PUZZLE_RATING_MAX = 2800
 # Whitelist de temas: só estes entram na consulta, sempre por parâmetro ligado.
@@ -245,6 +258,45 @@ def db():
 def puzzles_db():
     """Conexão somente leitura com a base de puzzles, separada do chess.db."""
     c = sqlite3.connect(f"file:{PUZZLES_DB}?mode=ro", uri=True, timeout=30)
+    c.row_factory = sqlite3.Row
+    try:
+        yield c
+    finally:
+        c.close()
+
+
+#: Caminhos cujo esquema de análises já foi criado nesta execução.
+_ANALISES_PRONTAS = set()
+
+
+@contextmanager
+def analises_db():
+    """Conexão com o cache de análises, criando o esquema na primeira vez."""
+    c = sqlite3.connect(ANALISES_DB, timeout=30)
+    c.row_factory = sqlite3.Row
+    c.execute("PRAGMA busy_timeout=30000")
+    try:
+        if ANALISES_DB not in _ANALISES_PRONTAS:
+            c.execute("""
+                CREATE TABLE IF NOT EXISTS analise(
+                  game_id TEXT, motor_chave TEXT, resultado_json TEXT, criado_em INT,
+                  PRIMARY KEY(game_id, motor_chave))
+                """)
+            c.commit()
+            _ANALISES_PRONTAS.add(ANALISES_DB)
+        yield c
+        c.commit()
+    except Exception:
+        c.rollback()
+        raise
+    finally:
+        c.close()
+
+
+@contextmanager
+def aberturas_db():
+    """Conexão somente leitura com a base de aberturas (estática)."""
+    c = sqlite3.connect(f"file:{ABERTURAS_DB}?mode=ro", uri=True, timeout=30)
     c.row_factory = sqlite3.Row
     try:
         yield c
@@ -1324,6 +1376,216 @@ def api_game_pgn():
         return jsonify(error="Falha ao falar com o chess.com. Tente novamente."), 502
 
     return jsonify(error="Partida não encontrada no histórico deste usuário."), 404
+
+
+#: Chave FEN do book: peças, lado a jogar e roques (igual a anBookChave() no front).
+def _chave_fen(fen):
+    return " ".join(str(fen or "").split(" ")[:3])
+
+
+def motor_chave(depth, tempo, threads, build=None):
+    """Identidade da configuração do motor.
+
+    Sem isto, uma análise feita em profundidade 12 voltaria como se fosse de 18.
+    Entram a profundidade, o tempo por lance, as threads e o build do WASM.
+    """
+    try:
+        d = int(depth or 0)
+        t = float(tempo or 0)
+        th = int(threads or 1)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if d < 0 or d > 60 or t < 0 or t > 3600 or th < 1 or th > 64:
+        return None
+    return f"{build or MOTOR_BUILD}|d{d}|t{t:g}|th{th}"
+
+
+def _chave_do_pedido(args):
+    """Monta a motor_chave a partir da query string (build fixo no servidor)."""
+    return motor_chave(
+        args.get("depth"), args.get("tempo"), args.get("threads", 1), MOTOR_BUILD
+    )
+
+
+@app.get("/api/analise-cache/<game_id>")
+def api_analise_cache_ler(game_id):
+    """Análise já guardada para esta partida e esta configuração de motor, ou 404."""
+    if not JOGO_ID_RE.match(game_id):
+        return jsonify(error="Partida inválida."), 400
+    chave = _chave_do_pedido(request.args)
+    if not chave:
+        return jsonify(error="Configuração de motor inválida."), 400
+    if not os.path.exists(ANALISES_DB):
+        return jsonify(error="Sem análise guardada."), 404
+    with analises_db() as c:
+        linha = c.execute(
+            "SELECT resultado_json, criado_em FROM analise WHERE game_id=? AND motor_chave=?",
+            (game_id, chave),
+        ).fetchone()
+    if not linha:
+        return jsonify(error="Sem análise guardada."), 404
+    try:
+        resultado = json.loads(linha["resultado_json"])
+    except ValueError:
+        return jsonify(error="Sem análise guardada."), 404
+    return jsonify(
+        game_id=game_id, motor_chave=chave, criado_em=linha["criado_em"], resultado=resultado
+    )
+
+
+@app.post("/api/analise-cache/<game_id>")
+def api_analise_cache_gravar(game_id):
+    """Guarda uma análise completa. Análise parcial (cps com buraco) é recusada."""
+    if not JOGO_ID_RE.match(game_id):
+        return jsonify(error="Partida inválida."), 400
+    corpo = request.get_json(silent=True)
+    if not isinstance(corpo, dict):
+        return jsonify(error="Corpo deve ser um objeto JSON."), 400
+    chave = motor_chave(
+        corpo.get("depth"), corpo.get("tempo"), corpo.get("threads", 1), MOTOR_BUILD
+    )
+    if not chave:
+        return jsonify(error="Configuração de motor inválida."), 400
+    resultado = corpo.get("resultado")
+    if not isinstance(resultado, dict):
+        return jsonify(error="Resultado ausente."), 400
+    cps = resultado.get("cps")
+    if not isinstance(cps, list) or len(cps) < 2:
+        return jsonify(error="Resultado sem avaliações."), 400
+    if any(not isinstance(v, (int, float)) or isinstance(v, bool) or not math.isfinite(v) for v in cps):
+        return jsonify(error="Análise parcial não entra no cache."), 400
+    texto = json.dumps(resultado, separators=(",", ":"))
+    if len(texto.encode("utf-8")) > ANALISE_MAX_BYTES:
+        return jsonify(error="Resultado grande demais."), 413
+    with analises_db() as c:
+        c.execute(
+            "INSERT OR REPLACE INTO analise(game_id, motor_chave, resultado_json, criado_em) "
+            "VALUES(?,?,?,?)",
+            (game_id, chave, texto, int(time.time())),
+        )
+    return jsonify(ok=True, game_id=game_id, motor_chave=chave, posicoes=len(cps))
+
+
+@app.post("/api/book")
+def api_book():
+    """Marca quais lances da partida são teoria, pela base de aberturas do Lichess.
+
+    Recebe as FENs da partida (uma por posição) e os lances em UCI; devolve os
+    índices dos lances que estão na base e o nome da abertura mais profunda
+    reconhecida. O cliente manda tudo de uma vez: uma chamada por partida.
+    """
+    corpo = request.get_json(silent=True)
+    if not isinstance(corpo, dict):
+        return jsonify(error="Corpo deve ser um objeto JSON."), 400
+    fens = corpo.get("fens")
+    ucis = corpo.get("ucis")
+    if not isinstance(fens, list) or not isinstance(ucis, list):
+        return jsonify(error="Informe fens e ucis."), 400
+    if not ucis or len(fens) < len(ucis) or len(ucis) > BOOK_MAX_POSICOES:
+        return jsonify(error="Lista de posições inválida."), 400
+    if any(not isinstance(f, str) or len(f) > 120 for f in fens):
+        return jsonify(error="FEN inválida."), 400
+    if any(not isinstance(u, str) or len(u) > 6 for u in ucis):
+        return jsonify(error="Lance inválido."), 400
+    if not os.path.exists(ABERTURAS_DB):
+        return jsonify(error="Base de aberturas não encontrada. Rode scripts/importar_aberturas.py."), 503
+
+    book = []
+    abertura = None
+    with aberturas_db() as c:
+        for i, uci in enumerate(ucis):
+            chave = _chave_fen(fens[i])
+            achou = c.execute(
+                "SELECT 1 FROM book WHERE chave=? AND uci=?", (chave, uci)
+            ).fetchone()
+            if not achou:
+                continue
+            book.append(i)
+            if i + 1 < len(fens):
+                nome = c.execute(
+                    "SELECT eco, nome FROM abertura WHERE chave=?", (_chave_fen(fens[i + 1]),)
+                ).fetchone()
+                if nome:
+                    abertura = {"eco": nome["eco"], "nome": nome["nome"], "ply": i + 1}
+    return jsonify(book=book, abertura=abertura)
+
+
+#: Perfis públicos do chess.com em memória: user -> (timestamp, dict|None).
+_PERFIL_CACHE = {}
+PERFIL_TTL = 3600
+
+
+def _perfil_publico(user):
+    """País e título do jogador, ou None. Nunca levanta: perfil é dado extra."""
+    user = str(user or "").strip().lower()
+    if not user or not USER_RE.match(user):
+        return None
+    agora = time.time()
+    em_cache = _PERFIL_CACHE.get(user)
+    if em_cache and agora - em_cache[0] < PERFIL_TTL:
+        return em_cache[1]
+    dados = None
+    try:
+        r = get(f"https://api.chess.com/pub/player/{user}", 15)
+        if r is not None and r.status_code == 200:
+            j = r.json()
+            pais = ""
+            m = re.search(r"/country/([A-Za-z]{2})$", str(j.get("country") or ""))
+            if m:
+                pais = m.group(1).upper()
+            dados = {
+                "username": j.get("username") or user,
+                "title": j.get("title"),
+                "avatar": j.get("avatar"),
+                "country": j.get("country"),
+                "pais": pais or None,
+            }
+    except (requests.RequestException, ValueError):
+        dados = None
+    _PERFIL_CACHE[user] = (agora, dados)
+    return dados
+
+
+@app.get("/api/analysis-meta/<game_id>")
+def api_analysis_meta(game_id):
+    """Nome, Elo e país de cada lado da partida, para o cabeçalho do tabuleiro.
+
+    O Elo sai do histórico já sincronizado (chess.db, somente leitura) quando a
+    partida está lá; o país vem do perfil público do chess.com. Campo que não dá
+    para preencher volta como null — partida antiga não vira erro.
+    """
+    if not JOGO_ID_RE.match(game_id):
+        return jsonify(error="Partida inválida."), 400
+    brancas = {"username": None, "elo": None, "pais": None, "country": None, "title": None, "avatar": None}
+    pretas = dict(brancas)
+    nomes = {}
+    with db() as c:
+        linha = c.execute(
+            "SELECT user, color, rating, opp_rating, opponent FROM games "
+            "WHERE url LIKE ? ORDER BY end_time DESC LIMIT 1",
+            (f"%/{game_id}",),
+        ).fetchone()
+    if linha:
+        eu = {"username": linha["user"], "elo": linha["rating"]}
+        ele = {"username": linha["opponent"], "elo": linha["opp_rating"]}
+        nomes = {"w": eu, "b": ele} if linha["color"] == "white" else {"w": ele, "b": eu}
+    # Nomes vindos do cliente (cabeçalho do PGN) completam o que o banco não tem.
+    for lado, arg in (("w", "white"), ("b", "black")):
+        pedido = (request.args.get(arg) or "").strip().lower()
+        if pedido and USER_RE.match(pedido):
+            nomes.setdefault(lado, {"username": pedido, "elo": None})
+            nomes[lado]["username"] = nomes[lado].get("username") or pedido
+    for lado, alvo in (("w", brancas), ("b", pretas)):
+        info = nomes.get(lado) or {}
+        alvo["username"] = info.get("username")
+        alvo["elo"] = info.get("elo")
+        perfil = _perfil_publico(info.get("username"))
+        if perfil:
+            alvo["pais"] = perfil["pais"]
+            alvo["country"] = perfil["country"]
+            alvo["title"] = perfil["title"]
+            alvo["avatar"] = perfil["avatar"]
+    return jsonify(game_id=game_id, white=brancas, black=pretas)
 
 
 @app.errorhandler(HTTPException)

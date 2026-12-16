@@ -8,8 +8,9 @@
   --seta-borda:rgba(30,42,47,.55);
 }
 body.dark .tb-arrows{--seta-borda:rgba(10,10,14,.7)}
-.tb-arrow{opacity:.75;animation:ta-in .15s ease-out}
-.tb-arrow.on{opacity:.95}
+/* Batch 7: seta única da engine, #d0d0d0 a 50% (cor em setas-arvore.js). */
+.tb-arrow{opacity:.5;animation:ta-in .15s ease-out}
+.tb-arrow.on{opacity:.5}
 .tb-arrow polyline{fill:none;stroke-linecap:butt;stroke-linejoin:miter}
 .tb-arrow .ta-cor polyline{stroke:currentColor;stroke-width:var(--w)}
 .tb-arrow .ta-cor polygon{fill:currentColor;stroke:none}
@@ -44,22 +45,47 @@ body.dark .tb-arrows{--seta-borda:rgba(10,10,14,.7)}
 /* ---------- Sidebar top 3 ---------- */
 .top3-box{margin:4px 0 14px}
 .top3-box[hidden]{display:none}
-.top3-lances{display:flex;flex-direction:column;gap:6px}
+/* Batch 7: altura fixa de N linhas (--n vem do JS: 3 no Review, 1 no Board).
+   Skeleton, linhas reais e avisos cabem no mesmo espaço: nada pula. */
+.top3-lances{
+  --row:40px;display:flex;flex-direction:column;gap:6px;overflow:hidden;
+  height:calc(var(--n,3) * var(--row) + (var(--n,3) - 1) * 6px);
+}
 .top3-row{
   display:grid;grid-template-columns:12px minmax(0,1fr) auto;align-items:center;gap:10px;
-  width:100%;padding:8px 10px;text-align:left;cursor:pointer;
+  flex:0 0 var(--row);height:var(--row);box-sizing:border-box;
+  width:100%;padding:0 10px;text-align:left;cursor:pointer;
   background:var(--paper);border:1.5px solid var(--ink);border-radius:2px;color:var(--ink);
   font:600 15px var(--mono);box-shadow:none;transform:none;
 }
 .top3-row:hover{background:var(--kraft-2);box-shadow:4px 5px 0 var(--kraft)}
 .top3-row[aria-pressed="true"]{background:var(--kraft);box-shadow:inset 0 0 0 2px var(--ink)}
 .top3-row:focus-visible{outline:2px solid var(--red);outline-offset:2px}
-.top3-dot{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--ink);background:#96bc4b}
-.top3-row[data-rank="2"] .top3-dot{background:#f7c631}
-.top3-row[data-rank="3"] .top3-dot{background:#e06666}
+/* Bolinha cheia = a linha cuja seta está no tabuleiro (mesmo cinza da seta). */
+.top3-dot{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--ink);background:transparent}
+.top3-row[data-rank="1"] .top3-dot{background:#d0d0d0}
+.top3-lances:has(.top3-row[aria-pressed="true"]) .top3-row[data-rank="1"]:not([aria-pressed="true"]) .top3-dot{background:transparent}
+.top3-row[aria-pressed="true"] .top3-dot{background:#d0d0d0}
 .top3-san{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .top3-ev{font-weight:500;font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums}
 .top3-msg{margin:0;padding:8px 2px;font:500 13px var(--mono);color:var(--ink-2)}
+.top3-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Skeleton: mesma moldura da linha real, traços de tinta com um brilho lento passando. */
+.top3-row.top3-sk{cursor:default;background:var(--paper);border-style:dashed;pointer-events:none}
+.top3-sk i{
+  display:block;height:10px;border-radius:2px;
+  background:linear-gradient(90deg,rgba(var(--ink-rgb),.10) 0%,rgba(var(--ink-rgb),.22) 45%,rgba(var(--ink-rgb),.10) 90%);
+  background-size:300% 100%;animation:top3-brilho 1.8s ease-in-out infinite;
+}
+.top3-sk .sk-dot{width:12px;height:12px;border-radius:50%}
+.top3-sk .sk-san{width:46%}
+.top3-sk .sk-ev{width:38px;justify-self:end}
+.top3-sk:nth-child(2) i{animation-delay:.15s}
+.top3-sk:nth-child(2) .sk-san{width:38%}
+.top3-sk:nth-child(3) i{animation-delay:.3s}
+.top3-sk:nth-child(3) .sk-san{width:30%}
+@keyframes top3-brilho{from{background-position:100% 0}to{background-position:0 0}}
 
 /* ---------- Árvore de aberturas ---------- */
 .ot-box{margin-top:22px}
@@ -116,6 +142,6 @@ body.dark .ot-row{border-bottom-color:rgba(232,224,208,.12)}
 }
 
 @media(prefers-reduced-motion:reduce){
-  .tb-arrow,.ot-skel i{animation:none}
+  .tb-arrow,.ot-skel i,.top3-sk i{animation:none}
   .ot-chev,.setas-tg input,.setas-tg input::after{transition:none}
 }

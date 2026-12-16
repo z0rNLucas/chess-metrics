@@ -1415,6 +1415,7 @@ body.dark ::selection{background:rgba(224,102,75,.35);color:var(--ink)}
 <link rel="stylesheet" href="/static/css/aparencia.css">
 <link rel="stylesheet" href="/static/css/setas-usuario.css">
 <link rel="stylesheet" href="/static/css/review-resumo.css">
+<link rel="stylesheet" href="/static/css/review-barras.css">
 <link rel="stylesheet" href="/static/css/puzzles-modos.css">
 <script src="/static/js/aparencia.js"></script>
 </head>
@@ -2433,9 +2434,11 @@ async function loadOpponents() {
   sel.value = opponent || "";
 }
 
-async function api(path) {
+/* `opcoes` é o segundo argumento do fetch (method/headers/body); sem ele a
+   chamada continua sendo um GET simples, como antes. */
+async function api(path, opcoes) {
   let r;
-  try { r = await fetch(path); } catch { throw new Error("Couldn’t reach the server. Open http://localhost:5000 and check that python app.py is running."); }
+  try { r = await fetch(path, opcoes); } catch { throw new Error("Couldn’t reach the server. Open http://localhost:5000 and check that python app.py is running."); }
   let j = {};
   try { j = await r.json(); } catch { throw new Error("The server returned an error (" + r.status + "). Check the terminal where app.py is running."); }
   if (!r.ok) throw new Error(j.error || "Unexpected error");
@@ -5737,6 +5740,11 @@ const AN_CLASSES = [
 ];
 const AN_POR_ID = {};
 AN_CLASSES.forEach(c => { AN_POR_ID[c.id] = c; });
+/* Ordem de exibição, do melhor para o pior. É só apresentação: a ordem de
+   AN_CLASSES continua sendo a de avaliação (book e brilhante primeiro), e mudar
+   esta lista não muda nenhuma classificação. Legenda e resumo usam esta. */
+const AN_ORDEM = ["bril", "great", "excel", "best", "good", "book", "impr", "erro", "miss", "grave"]
+  .map(id => AN_POR_ID[id]).filter(Boolean);
 /* Faixas puras de precisão: as classes com regra própria saem desta lista. */
 const AN_POR_PRECISAO = AN_CLASSES.filter(c => !["book", "bril", "best", "miss"].includes(c.id));
 /* Limiares das regras próprias, em centipawns na visão de quem jogou. */
@@ -5748,7 +5756,10 @@ const AN_MISS_GIRO = 200;  /* oscilação que caracteriza oportunidade perdida *
 const analise = {
   tb: null, sans: [], ucis: [], fens: [], cps: [], bests: [], prec: [], classes: [], tempos: [], tops: [],
   pgn: "", id: "", url: "", brancas: "", pretas: "", chart: null,
-  cancelado: false, rodando: false, auto: 0, req: 0, jogos: [], motorChamadas: 0
+  cancelado: false, rodando: false, auto: 0, req: 0, jogos: [], motorChamadas: 0,
+  /* relogios: `%clk` crus do PGN; tc: cabeçalho TimeControl; meta: país/título
+     vindos de /api/analysis-meta; abertura: nome da linha reconhecida no book. */
+  relogios: [], tc: "", meta: null, abertura: null
 };
 /* Linha hipotética jogada sobre o replay. Nunca entra na análise nem no cache. */
 const variante = {ativa: false, base: 0, req: 0, cp: null};
@@ -5928,7 +5939,36 @@ async function anBookPronto() {
   return mapa;
 }
 
-function anEhBook(fen, uci) {
+/* ---- Book pela base do Lichess (servidor) ----
+   O mini book acima cobre as linhas principais até cerca do sexto lance; a base
+   importada por scripts/importar_aberturas.py (lichess-org/chess-openings, CC0)
+   tem 3.865 linhas e 8.192 lances de teoria. Uma única chamada por partida leva
+   todas as posições e volta com os índices que são teoria, então a classificação
+   continua síncrona. Sem servidor ou sem base, vale o mini book embutido. */
+const AN_BOOK_MAX = 400;
+let _anBookPlies = null;        /* Set com os índices de teoria desta partida */
+
+async function anBookDaPartida(fens, ucis) {
+  _anBookPlies = null;
+  analise.abertura = null;
+  if (!fens.length || !ucis.length) return;
+  try {
+    const j = await api("/api/book", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        fens: fens.slice(0, AN_BOOK_MAX + 1), ucis: ucis.slice(0, AN_BOOK_MAX)
+      })
+    });
+    _anBookPlies = new Set(Array.isArray(j.book) ? j.book : []);
+    analise.abertura = j.abertura || null;
+  } catch (_e) { /* base ausente ou servidor fora: segue com o mini book */ }
+}
+
+/* `ply` é o índice do lance na partida; com a base do servidor a resposta vem
+   dela, senão cai no índice montado a partir de AN_LINHAS. */
+function anEhBook(fen, uci, ply) {
+  if (_anBookPlies && typeof ply === "number") return _anBookPlies.has(ply);
   if (!_anBook || !fen || !uci) return false;
   const esperados = _anBook.get(anBookChave(fen));
   return !!esperados && esperados.has(uci);
@@ -5944,8 +5984,8 @@ function anEhBook(fen, uci) {
      "achou o único lance bom numa posição complicada".
    - Oportunidade perdida: lance ruim (precisão < 50) numa posição que oscilou
      muito; abaixo de 20 continua sendo erro grave, que é pior. */
-function anClassificar(acc, uci, best, fen, cpAntes, cpDepois, extra) {
-  if (anEhBook(fen, uci)) return AN_POR_ID.book;
+function anClassificar(acc, uci, best, fen, cpAntes, cpDepois, extra, ply) {
+  if (anEhBook(fen, uci, ply)) return AN_POR_ID.book;
   /* Com os top lances da posição (MultiPV >= 2) entram antes as regras de lance
      único e de sacrifício conferido pela linha. Sem `extra` nada muda: a análise
      em lote usa MultiPV 1 e segue pelas regras de sempre. */
@@ -6114,6 +6154,50 @@ function anGravarCache(id, dados) {
   const a = enAssinatura();
   const corpo = Object.assign({cfg: a, estimado: engCfg.modo === "tempo"}, dados);
   try { localStorage.setItem(anChave(id, a), JSON.stringify(corpo)); } catch (_e) { /* sem espaço */ }
+}
+
+/* ---- Cache de análise no servidor (analises.db) ----
+   Segunda camada, atrás do localStorage: atende outra aba, outro navegador e
+   sobrevive a limpar o armazenamento do site. O formato guardado é o mesmo
+   ({cps, bests}), então a carga da análise não muda. A chave do lado do servidor
+   junta profundidade, tempo por lance, threads e build do motor, para uma
+   análise rasa nunca voltar no lugar de uma profunda. */
+const AN_ID_SERVIDOR = /^[0-9]{3,20}$|^[0-9a-fA-F-]{20,40}$/;
+
+/* Em modo "tempo" a profundidade não limita a busca, e vice-versa: só viaja o
+   parâmetro que de fato mandou na análise. */
+function anMotorParams() {
+  return {
+    depth: engCfg.modo === "tempo" ? 0 : engCfg.prof,
+    tempo: engCfg.modo === "tempo" ? engCfg.tempo : 0,
+    threads: engCfg.threads
+  };
+}
+
+async function anLerCacheServidor(id) {
+  if (!id || !AN_ID_SERVIDOR.test(id)) return null;
+  const p = anMotorParams();
+  try {
+    const j = await api(`/api/analise-cache/${encodeURIComponent(id)}` +
+      `?depth=${p.depth}&tempo=${p.tempo}&threads=${p.threads}`);
+    const r = j && j.resultado;
+    if (!r || !Array.isArray(r.cps) || !r.cps.length) return null;
+    return {
+      cps: r.cps, bests: Array.isArray(r.bests) ? r.bests : [],
+      estimado: !!r.estimado, servidor: true
+    };
+  } catch (_e) { return null; }     /* 404 (sem cache) é o caso normal */
+}
+
+async function anGravarCacheServidor(id, dados) {
+  if (!id || !AN_ID_SERVIDOR.test(id)) return;
+  try {
+    await api(`/api/analise-cache/${encodeURIComponent(id)}`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(Object.assign({resultado: dados}, anMotorParams()))
+    });
+  } catch (_e) { /* sem servidor: o cache do navegador já guardou */ }
 }
 
 /* A análise usa MultiPV 1; o tabuleiro ao vivo espera o número de linhas do
@@ -6395,6 +6479,10 @@ function anResumoDados() {
     parcial: analise.rodando === true,
     lances: analise.sans.length,
     analisados: anPrefixoCps().length,
+    /* Ordem de exibição das classes (melhor → pior), para a camada visual usar a
+       mesma da legenda sem repetir a lista. */
+    ordem: AN_ORDEM.map(c => c.id),
+    abertura: analise.abertura || null,
     w: lado("w"),
     b: lado("b")
   };
@@ -6417,7 +6505,9 @@ function anPintarResumo() {
   }
   const parcial = d.parcial ? ' <span class="hint">partial</span>' : "";
   const num = v => (typeof v === "number" ? v.toFixed(1) + "%" : "–");
-  const colunas = AN_CLASSES.filter(c => d.w.classes[c.id] || d.b.classes[c.id]);
+  /* Todas as classes aparecem, na ordem de AN_ORDEM e inclusive com zero: a
+     tabela com "Excellent" faltando dava a impressão de classe esquecida. */
+  const colunas = AN_ORDEM;
   /* Enquanto a fila roda a precisão só cobre as primeiras posições (quase sempre
      de livro), e o número viraria um rating absurdo: só sai no fim. Nas pontas da
      escala o valor é marcado como limite, não como medida. */
@@ -6509,6 +6599,67 @@ function anCalcularTempos(pgn, cab, total) {
   return tempos;
 }
 
+/* ---- Relógio de cada lado na posição aberta ----
+   Os `%clk` já parseados (`analise.relogios`) guardam o relógio de quem acabou
+   de jogar em cada lance. O tempo que resta a uma cor na posição `idx` é o
+   último `%clk` daquela cor antes de `idx`; antes do primeiro lance dela, o
+   relógio inicial do cabeçalho TimeControl. Conta no cliente: navegar no replay
+   não chama o servidor. */
+function anRelogioEm(idx) {
+  const clks = analise.relogios || [];
+  const tc = anLerControle(analise.tc);
+  const inicial = tc ? tc.inicial : null;
+  const achar = brancas => {
+    for (let k = Math.min(idx, clks.length) - 1; k >= 0; k--) {
+      if ((k % 2 === 0) === brancas) return clks[k];
+    }
+    return inicial;
+  };
+  return {w: achar(true), b: achar(false)};
+}
+
+/* ---- Dados dos jogadores ----
+   Nome e Elo saem do cabeçalho do PGN (já lidos em anAbrirPgn); país, título e
+   avatar vêm de /api/analysis-meta/<id>, que consulta o perfil público do
+   chess.com. O que faltar volta null: partida antiga sem Elo ou sem país não
+   vira erro, só aparece sem o campo. */
+async function anCarregarMeta() {
+  analise.meta = null;
+  const id = analise.id;
+  if (!id || !AN_ID_SERVIDOR.test(id)) return;
+  const q = `?white=${encodeURIComponent(analise.brancas || "")}` +
+            `&black=${encodeURIComponent(analise.pretas || "")}`;
+  try {
+    const j = await api(`/api/analysis-meta/${encodeURIComponent(id)}${q}`);
+    analise.meta = {w: j.white || null, b: j.black || null};
+  } catch (_e) { /* sem rede/sem perfil: segue só com o PGN */ }
+  anPintarJogadores();
+  if (window.chessBarrasReview) window.chessBarrasReview.atualizar();
+}
+
+/* Tudo o que a camada visual precisa para as barras de jogador, numa chamada só.
+   `idx` é a posição aberta no replay (padrão: a atual). Somente leitura. */
+window.chessJogadores = idx => {
+  const i = typeof idx === "number" ? idx : (analise.tb ? analise.tb.estado.idx : 0);
+  const rel = anRelogioEm(i);
+  const meta = analise.meta || {};
+  const lado = cor => {
+    const m = meta[cor] || {};
+    return {
+      nome: (cor === "w" ? analise.brancas : analise.pretas) || (cor === "w" ? "White" : "Black"),
+      elo: (cor === "w" ? analise.eloBrancas : analise.eloPretas) || m.elo || null,
+      pais: m.pais || null,
+      bandeira: bandeira(m.country),
+      titulo: m.title || null,
+      avatar: m.avatar || null,
+      relogio: rel[cor],
+      relogioTexto: anFormatarTempo(rel[cor])
+    };
+  };
+  return {idx: i, lances: analise.sans.length, abertura: analise.abertura || null,
+          w: lado("w"), b: lado("b")};
+};
+
 function anFormatarTempo(seg) {
   if (typeof seg !== "number") return "";
   const s = Math.round(seg);
@@ -6551,7 +6702,7 @@ function anPintarLegenda() {
   const el = $("#an-legenda");
   if (!el || el.dataset.pronto === "1") return;
   el.dataset.pronto = "1";
-  el.innerHTML = AN_CLASSES
+  el.innerHTML = AN_ORDEM
     .map(c => `<span>${anIcone(c)}${escapeHtml(c.rot)}</span>`)
     .join("");
 }
@@ -6754,7 +6905,7 @@ function anCalcularPrecisoes() {
        posição (setas/sidebar); aí a classificação ganha lance único e sacrifício. */
     analise.classes.push(anClassificar(
       acc, analise.ucis[i], analise.bests[i], analise.fens[i], cpAntes, cpDepois,
-      analise.tops ? analise.tops[i] : null
+      analise.tops ? analise.tops[i] : null, i
     ));
   }
 }
@@ -6829,7 +6980,11 @@ async function anAbrirPgn(pgn, url) {
   analise.pretas = cab.Black || "";
   analise.eloBrancas = cab.WhiteElo || "";
   analise.eloPretas = cab.BlackElo || "";
+  analise.relogios = anLerRelogios(pgn);
+  analise.tc = cab.TimeControl || "";
   anPintarJogadores();
+  /* País/título do perfil não bloqueiam a análise: chegam e repintam. */
+  anCarregarMeta();
   analise.cps = [];
   analise.prec = [];
   analise.classes = [];
@@ -6875,10 +7030,12 @@ async function anAbrirPgn(pgn, url) {
     } catch (_e) { /* lance fora da linha */ }
   });
   analise.fens = fens;
-  /* Índice de aberturas pronto antes de classificar (monta só na primeira vez). */
+  /* Índice de aberturas pronto antes de classificar (monta só na primeira vez);
+     com o servidor no ar, a base completa do Lichess substitui o mini book. */
   await anBookPronto();
+  await anBookDaPartida(fens, analise.ucis);
 
-  const cache = anLerCache(analise.id);
+  const cache = anLerCache(analise.id) || await anLerCacheServidor(analise.id);
   if (cache) {
     analise.cps = cache.cps;
     analise.bests = Array.isArray(cache.bests) ? cache.bests : [];
@@ -6887,7 +7044,11 @@ async function anAbrirPgn(pgn, url) {
     anPintarGrafico();
     anLiberarVariante();
     anSincronizar();
-    anMsg(`Cached analysis (${escapeHtml(anModoTexto())}) &middot; ${sans.length} moves${cache.estimado ? " &middot; estimated" : ""}.`);
+    /* Cache do servidor também volta para o navegador: a próxima abertura desta
+       partida nem precisa da rede. */
+    if (cache.servidor) anGravarCache(analise.id, {cps: cache.cps, bests: cache.bests});
+    anMsg(`Cached analysis (${escapeHtml(anModoTexto())}) &middot; ${sans.length} moves` +
+      `${cache.servidor ? " &middot; from the server" : ""}${cache.estimado ? " &middot; estimated" : ""}.`);
     return;
   }
 
@@ -6931,6 +7092,11 @@ async function anAbrirPgn(pgn, url) {
   analise.bests = r.bests;
   anCalcularPrecisoes();
   anGravarCache(analise.id, {depth: engCfg.prof, cps: r.cps, bests: r.bests});
+  /* Análise completa: entra também no cache do servidor (parcial não entra, e o
+     endpoint recusa cps com buraco). */
+  anGravarCacheServidor(analise.id, {
+    cps: r.cps, bests: r.bests, estimado: engCfg.modo === "tempo"
+  });
   anPintarCards();
   anPintarGrafico();
   anLiberarVariante();
@@ -7258,10 +7424,17 @@ function anMontarReview() {
 function anPintarJogadores() {
   const el = $("#rv-jog");
   if (!el) return;
-  const linha = (nome, elo, cor) =>
-    `<div class="rv-jog-l"><i class="rv-cor ${cor}" aria-hidden="true"></i>` +
-    `<b>${escapeHtml(nome || (cor === "w" ? "White" : "Black"))}</b>` +
-    (elo ? `<span class="hint">${escapeHtml(elo)}</span>` : "") + "</div>";
+  const meta = analise.meta || {};
+  const linha = (nome, elo, cor) => {
+    const m = meta[cor] || {};
+    const flag = bandeira(m.country);
+    const titulo = m.title ? `<span class="rv-tit">${escapeHtml(m.title)}</span> ` : "";
+    return `<div class="rv-jog-l"><i class="rv-cor ${cor}" aria-hidden="true"></i>` +
+      (flag ? `<span class="rv-pais" title="${escapeHtml(m.pais || "")}">${flag}</span> ` : "") +
+      titulo +
+      `<b>${escapeHtml(nome || (cor === "w" ? "White" : "Black"))}</b>` +
+      (elo ? `<span class="hint">${escapeHtml(String(elo))}</span>` : "") + "</div>";
+  };
   el.innerHTML = linha(analise.pretas, analise.eloPretas, "b") + linha(analise.brancas, analise.eloBrancas, "w");
 }
 
@@ -7845,6 +8018,7 @@ window.dadosProntos = () => dadosCarregados;
 <script src="/static/js/setas-arvore.js"></script>
 <script src="/static/js/setas-usuario.js"></script>
 <script src="/static/js/review-resumo.js"></script>
+<script src="/static/js/review-barras.js"></script>
 <script src="/static/js/puzzles-modos.js"></script>
 </body>
 </html>

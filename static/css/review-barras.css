@@ -1,0 +1,66 @@
+/* Batch 7, item 1 (visual): barras de jogador acima e abaixo do tabuleiro do Review.
+   Desenho em static/js/review-barras.js; dados da Eve. Paleta do tema Súmula
+   (tinta, kraft, caneta vermelha). Avatar = círculo com a inicial, sem imagem externa. */
+
+.rv-pbar{
+  --rv-bar-h:44px;
+  display:flex;align-items:center;gap:10px;height:var(--rv-bar-h);margin:6px 0;color:var(--ink);min-width:0;
+}
+.rv-pbar[hidden]{display:none}
+.rv-pbar.top{margin-top:0}
+
+.rv-av{
+  flex:0 0 auto;width:36px;height:36px;border-radius:50%;border:2px solid var(--ink);
+  display:grid;place-items:center;font:700 17px/1 var(--serif);
+}
+.rv-av.w{background:#F2ECDF;color:#1E2A2F}
+.rv-av.b{background:#1E2A2F;color:#F2ECDF}
+body.dark .rv-av.b{background:#121216}
+
+.rv-id{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px}
+.rv-nome{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 15px var(--sans)}
+.rv-elo{flex:0 0 auto;font:500 13px var(--mono);color:var(--ink-2);font-variant-numeric:tabular-nums}
+.rv-elo[hidden]{display:none}
+.rv-titulo{flex:0 0 auto;padding:3px 4px;font:700 10px/1 var(--mono);letter-spacing:.04em;background:var(--red);color:#FBF8F1;border-radius:2px}
+.rv-titulo[hidden],.rv-flag[hidden]{display:none}
+.rv-flag{flex:0 0 auto;font-size:16px;line-height:1}
+/* Sem emoji de bandeira (Windows): selo com a sigla do país. */
+.rv-flag.cod{padding:2px 4px;font:700 9px/1.2 var(--mono);letter-spacing:.08em;border:1.5px solid var(--ink-2);border-radius:2px;color:var(--ink-2)}
+
+/* Relógio: caixa escura, número grande. O lado da vez fica aceso. */
+.rv-clk{
+  margin-left:auto;flex:0 0 auto;display:flex;align-items:center;justify-content:flex-end;gap:8px;
+  min-width:112px;height:40px;box-sizing:border-box;padding:0 12px;border:2px solid #1E2A2F;border-radius:3px;
+  background:#1E2A2F;color:rgba(242,236,223,.5);font-variant-numeric:tabular-nums;
+  transition:color .15s ease,box-shadow .15s ease;
+}
+.rv-clk[hidden]{display:none}
+.rv-clk-t{font:700 24px/1 var(--mono);letter-spacing:-.02em}
+.rv-clk-ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;visibility:hidden}
+.rv-clk.ativo{color:#F2ECDF;box-shadow:3px 3px 0 var(--red)}
+.rv-clk.ativo .rv-clk-ic{visibility:visible}
+.rv-clk.pouco{color:#F08A75}
+.rv-clk.pouco.ativo{color:#FF9C88}
+body.dark .rv-clk{background:#0F0F13;border-color:rgba(var(--ink-rgb),.35)}
+
+/* Alça de redimensionar: sobe para o canto do tabuleiro, acima da barra de baixo. */
+body.review .an-arena:not(.rv-pre) .tb-board-wrap:has(>.rv-pbar.bot:not([hidden]))>.tb-resize{bottom:calc(44px + 6px - 3px)}
+
+/* Barra de avaliação do tamanho do tabuleiro (as barras de jogador ficam de fora). */
+body.review .an-arena.rv-eb-medido .an-evalwrap{
+  align-self:flex-start;min-height:0;margin-top:var(--rv-eb-top,0);height:calc(var(--rv-eb-h,300px) + 22px);
+}
+
+@media(max-width:600px){
+  .rv-pbar{--rv-bar-h:38px;gap:8px;margin:5px 0}
+  .rv-pbar.top{margin-top:0}
+  .rv-av{width:30px;height:30px;font-size:14px}
+  .rv-nome{font-size:14px}
+  .rv-elo{font-size:12px}
+  .rv-clk{min-width:88px;height:34px;padding:0 9px;gap:6px}
+  .rv-clk-t{font-size:20px}
+  .rv-clk-ic{width:14px;height:14px}
+}
+@media(prefers-reduced-motion:reduce){
+  .rv-clk{transition:none}
+}

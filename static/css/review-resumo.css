@@ -118,6 +118,49 @@ body.dark .rs .rs-go{box-shadow:6px 7px 0 #0F0F13}
 .rs-reabrir:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 .rs-reabrir svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
+/* ---------- Batch 7 ---------- */
+
+/* Item 3: os cartões de precisão embaixo do tabuleiro repetiam a precisão do resumo.
+   Só somem da tela (a Eve continua montando; a legenda de classes fica). */
+body.review #an-cards{display:none}
+
+/* Item 7: antes do "Start Review", só o resumo e o gráfico. */
+body.review .an-arena.rv-pre :is(.rv-pbar,.an-side>.top3-box,#an-board .tb-arrows){display:none}
+/* As barras do tabuleiro substituem a lista de jogadores da coluna. */
+body.review .an-arena:has(.rv-pbar) .an-side>#rv-jog{display:none}
+/* Depois: jogadores, relógio, top 3 e súmula entram com um fade curto. */
+body.review .an-arena.rv-pos :is(.rv-pbar,.an-side>.top3-box,.an-side>h3,.an-side>#an-moves){animation:rv-in .32s ease-out both}
+body.review .an-arena.rv-pos .an-side>#an-moves{animation-delay:.06s}
+@keyframes rv-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* Item 8: com a análise rodando, a coluna mostra só o painel de carregamento. */
+body.review.rs-carregando #an-prog{display:none}
+body.review.rs-carregando .an-side>:not(.rs-load):not(.an-nav){display:none}
+.rs-load{display:block;padding:0 0 18px;margin:0 0 14px;border-bottom:2px solid var(--ink);color:var(--ink)}
+.rs-load[hidden]{display:none}
+.rs-load .rs-titulo{margin:0;padding:0;border:0;font:700 22px/1.1 var(--serif);letter-spacing:-.02em;color:var(--ink);text-transform:none}
+.rs-load .rs-titulo em{font-style:italic;font-weight:500;color:var(--red)}
+.rs-load-num{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:16px 0 6px}
+.rs-load-pct{font:700 30px/1 var(--serif);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.rs-load-pos{font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+.rs-load-barra{height:4px;background:rgba(var(--ink-rgb),.16);overflow:hidden}
+.rs-load-barra>i{display:block;height:100%;width:0;background:var(--red);transition:width .25s ease-out}
+.rs-cit{margin:22px 0 0;padding:14px 0 0 16px;border-left:3px solid var(--red);min-height:118px;transition:opacity .38s ease}
+.rs-cit.saindo{opacity:0}
+.rs-cit blockquote{margin:0;padding:0;border:0}
+.rs-cit-txt{margin:0;font:italic 500 18px/1.4 var(--serif);color:var(--ink);text-wrap:pretty}
+.rs-cit figcaption{margin-top:10px;display:flex;flex-direction:column;gap:2px}
+.rs-cit-autor{font:600 13px var(--sans);color:var(--ink)}
+.rs-cit-autor::before{content:"— "}
+.rs-cit-fonte{font:500 11px/1.35 var(--mono);font-style:normal;color:var(--ink-2)}
+.rs-load .rs-load-cancel{
+  margin-top:18px;padding:4px 10px;background:transparent;color:var(--ink-2);
+  border:0;border-bottom:1px dashed var(--ink-2);border-radius:0;box-shadow:none;transform:none;
+  font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;cursor:pointer;
+}
+.rs-load .rs-load-cancel:hover{background:transparent;color:var(--ink);border-bottom-color:var(--red)}
+.rs-load .rs-load-cancel:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+
 @media(max-width:900px){
   .rs{max-width:none}
 }
@@ -130,4 +173,6 @@ body.dark .rs .rs-go{box-shadow:6px 7px 0 #0F0F13}
 @media(prefers-reduced-motion:reduce){
   .rs-sk{animation:none}
   .rs-mais svg{transition:none}
+  .rs-cit,.rs-load-barra>i{transition:none}
+  body.review .an-arena.rv-pos :is(.rv-pbar,.an-side>.top3-box,.an-side>h3,.an-side>#an-moves){animation:none}
 }

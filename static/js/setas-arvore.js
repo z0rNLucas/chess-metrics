@@ -8,7 +8,11 @@
 
   const SVG = "http://www.w3.org/2000/svg";
   const CHAVE = "chess_setas";
-  const CORES = {1: "#96bc4b", 2: "#f7c631", 3: "#e06666"};
+  /* Batch 7: a engine desenha UMA seta só (a do lance 1), cinza claro e meio
+     transparente (opacidade no CSS). Clicar na linha 2 ou 3 do painel troca a seta
+     por aquela, sem cor de rank. As setas do usuário (setas-usuario.js) não mudam. */
+  const COR_ENGINE = "#d0d0d0";
+  const CORES = {1: COR_ENGINE, 2: COR_ENGINE, 3: COR_ENGINE};
   /* Medidas em casas (viewBox 0 0 8 8): o SVG acompanha o tamanho do tabuleiro. */
   const LARGURA = {1: 0.2, 2: 0.15, 3: 0.11};
   const PONTA_LARG = {1: 0.5, 2: 0.42, 3: 0.34};
@@ -97,9 +101,10 @@
     if (!bd) return;
     const reg = registro(api);
     let svg = bd.querySelector(":scope > .tb-arrows");
-    /* Aba Board: só a melhor seta (rank 1), mesmo que cheguem mais. */
-    const soMelhor = api.el.id === "free-board";
-    const itens = setasLigadas() ? reg.lista.filter(s => setaValida(s) && (!soMelhor || rankDe(s) === 1)) : [];
+    /* Uma seta só: a do rank escolhido no painel, senão a do lance 1. */
+    const validas = setasLigadas() ? reg.lista.filter(setaValida) : [];
+    const alvo = validas.some(s => rankDe(s) === reg.destaque) ? reg.destaque : 1;
+    const itens = validas.filter(s => rankDe(s) === alvo).slice(0, 1);
     /* Desligado ou sem setas: a camada sai do DOM. */
     if (!itens.length) { if (svg) svg.remove(); return; }
     if (!svg) {
@@ -109,14 +114,13 @@
     }
     const pov = typeof api.pov === "function" ? api.pov() : "w";
     const frag = document.createDocumentFragment();
-    /* Rank 3 primeiro: a melhor seta fica por cima. */
-    itens.slice().sort((x, y) => rankDe(y) - rankDe(x)).forEach(s => {
+    itens.forEach(s => {
       const rank = rankDe(s);
-      const g = geometria(s.de, s.para, pov, rank);
+      /* Espessura sempre a da seta principal: rank não muda mais o desenho. */
+      const g = geometria(s.de, s.para, pov, 1);
       const grupo = criarSvg("g", {"class": "tb-arrow" + (reg.destaque === rank ? " on" : ""), "data-rank": String(rank)});
-      grupo.style.setProperty("--w", LARGURA[rank] + "px");
-      grupo.style.color = CORES[rank];
-      if (s.cor && !soMelhor) grupo.style.color = String(s.cor);
+      grupo.style.setProperty("--w", LARGURA[1] + "px");
+      grupo.style.color = COR_ENGINE;
       const borda = criarSvg("g", {"class": "ta-borda"});
       borda.append(criarSvg("polyline", {points: g.borda}), criarSvg("polygon", {points: g.ponta}));
       const cor = criarSvg("g", {"class": "ta-cor"});
@@ -138,11 +142,8 @@
   function destacar(api, rank) {
     const reg = registro(api);
     reg.destaque = rank || 0;
-    const svg = api.el.querySelector(".chessboard > .tb-arrows");
-    if (!svg) return;
-    svg.querySelectorAll(".tb-arrow").forEach(g => {
-      g.classList.toggle("on", Number(g.getAttribute("data-rank")) === reg.destaque);
-    });
+    /* Só existe uma seta no tabuleiro: destacar outra linha redesenha com ela. */
+    desenharSetas(api);
   }
 
   /* Chamado pelo criarTabuleiro: api.setSetas(lista) e api.setPov(cor). */
@@ -168,7 +169,7 @@
     const rotulo = criar("label", "setas-tg");
     const soMelhor = tipo === "board";
     rotulo.title = soMelhor ? "Show the engine’s best move (arrow and panel). Your own arrows stay."
-      : "Show the engine’s top 3 moves (arrows and panel). Your own arrows stay.";
+      : "Show the engine’s best move (arrow) and its top 3 moves (panel). Your own arrows stay.";
     const tg = criar("input", "toggle-setas");
     tg.type = "checkbox";
     tg.id = idTg;
@@ -194,6 +195,8 @@
     const lista = criar("div", "top3-lances");
     lista.id = idTop;
     lista.setAttribute("aria-live", "polite");
+    /* Batch 7: altura fixa de N linhas (3 no Review, 1 no Board), sem pulo de layout. */
+    lista.style.setProperty("--n", soMelhor ? "1" : "3");
     box.append(h, lista);
 
     let lado = null, antes = null;
@@ -243,6 +246,22 @@
   function mensagem(ctx, texto) {
     const p = criar("p", "top3-msg", texto);
     ctx.lista.replaceChildren(p);
+    ctx.lista.removeAttribute("aria-busy");
+  }
+
+  /* Enquanto calcula: linhas-fantasma do mesmo tamanho das reais, com brilho lento. */
+  function esqueletoTop3(ctx) {
+    const n = ctx.tipo === "board" ? 1 : 3;
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < n; i++) {
+      const r = criar("div", "top3-row top3-sk");
+      r.setAttribute("aria-hidden", "true");
+      r.append(criar("i", "sk-dot"), criar("i", "sk-san"), criar("i", "sk-ev"));
+      frag.appendChild(r);
+    }
+    frag.appendChild(criar("span", "top3-sr", "Calculating…"));
+    ctx.lista.replaceChildren(frag);
+    ctx.lista.setAttribute("aria-busy", "true");
   }
 
   /* cmTopLances devolve cp/mate na visão de quem joga; aqui vira visão das
@@ -276,13 +295,14 @@
       b.dataset.rank = String(rank);
       b.setAttribute("aria-pressed", "false");
       const ev = textoAval(m, pretas);
-      b.setAttribute("aria-label", `Move ${rank}: ${m.san}, ${ev}. Highlight arrow`);
+      b.setAttribute("aria-label", `Move ${rank}: ${m.san}, ${ev}. Show its arrow`);
       const dot = criar("span", "top3-dot");
       dot.setAttribute("aria-hidden", "true");
       b.append(dot, criar("span", "top3-san", m.san), criar("span", "top3-ev", ev));
       frag.appendChild(b);
     });
     ctx.lista.replaceChildren(frag);
+    ctx.lista.removeAttribute("aria-busy");
   }
 
   function analisePropriaPronta(ctx) {
@@ -304,6 +324,8 @@
     } catch (_e) { return true; }
   }
 
+  let filaMotor = Promise.resolve();
+
   function atualizarTop3(ctx) {
     const api = ctx.api;
     const on = setasLigadas();
@@ -317,7 +339,7 @@
     const fen = jogo ? jogo.fen() : "";
     if (jogo && jogo.isGameOver()) { mensagem(ctx, "Game over · no moves to suggest."); return; }
     if (typeof window.cmTopLances !== "function") { mensagem(ctx, "Top moves aren’t available yet."); return; }
-    mensagem(ctx, "Calculating…");
+    esqueletoTop3(ctx);
     /* Pequena espera: navegar lance a lance (ou o autoplay) não enfileira o motor. */
     ctx.timer = setTimeout(async () => {
       /* O tabuleiro livre já roda a própria análise no mesmo motor: espera ela
@@ -332,9 +354,24 @@
          de análise: pedir 1 linha deixaria o MultiPV em 1 se o usuário jogar antes
          do fim da busca, e o painel cairia para 1 linha. Pede 3 e mostra 1. */
       const quantos = ctx.tipo === "board" ? 1 : 3;
-      try { res = await window.cmTopLances(fen, 3); } catch (_e) { res = null; }
+      /* Uma busca por vez: pedir outra com o motor ocupado faz a resposta da busca
+         anterior (outra posição) chegar como se fosse desta. Espera a fila andar. */
+      await filaMotor;
       if (id !== ctx.req) return;
-      const itens = normalizar(res).slice(0, quantos);
+      const pedido = Promise.resolve().then(() => window.cmTopLances(fen, 3));
+      filaMotor = pedido.then(() => {}, () => {});
+      try { res = await pedido; } catch (_e) { res = null; }
+      if (id !== ctx.req) return;
+      /* Navegando rápido, o motor compartilhado pode devolver a busca da posição
+         anterior. Um lance ilegal aqui basta para saber disso: nada de seta errada. */
+      const legal = m => {
+        try {
+          return !jogo || typeof jogo.moves !== "function" || new jogo.constructor(fen).moves({verbose: true}).some(x => x.from === m.de && x.to === m.para);
+        } catch (_e) { return true; }
+      };
+      const todos = normalizar(res);
+      if (todos.length && !todos.every(legal)) { mensagem(ctx, "Engine is out of sync for this position."); return; }
+      const itens = todos.slice(0, quantos);
       if (!itens.length) { mensagem(ctx, "No suggestions for this position."); return; }
       pintarLinhas(ctx, itens, fen);
       pintar(api, itens.map((m, i) => ({de: m.de, para: m.para, cor: CORES[i + 1], rank: i + 1})));
