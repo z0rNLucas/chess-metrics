@@ -87,6 +87,43 @@ def test_sem_base_devolve_503(client, tmp_path):
     assert "error" in r.get_json()
 
 
+def test_sorteio_nao_repete_e_varia(tmp_path):
+    """O sorteio por rowid devolve puzzles distintos e muda entre chamadas."""
+    caminho = os.path.join(tmp_path, "muitos.db")
+    c = sqlite3.connect(caminho)
+    c.execute(
+        "CREATE TABLE puzzles(id TEXT PRIMARY KEY, fen TEXT, moves TEXT, "
+        "rating INTEGER, themes TEXT, opening TEXT)"
+    )
+    c.executemany(
+        "INSERT INTO puzzles VALUES(?,?,?,?,?,?)",
+        [
+            (f"p{i:04d}", "8/8/8/8/8/5k2/6q1/7K w - - 0 1", "h1h2 g2g3",
+             1000 + i, "fork middlegame" if i % 50 else "mateIn3", "")
+            for i in range(400)
+        ],
+    )
+    c.commit()
+    c.close()
+    app_mod.PUZZLES_DB = caminho
+    app_mod.app.config["TESTING"] = True
+    with app_mod.app.test_client() as cli:
+        r = cli.get("/api/puzzles?rating_min=1000&rating_max=1400&limit=20")
+        assert r.status_code == 200
+        ids = [p["id"] for p in r.get_json()["puzzles"]]
+        assert len(ids) == 20
+        assert len(set(ids)) == 20                      # sem repetição
+        outros = [p["id"] for p in cli.get(
+            "/api/puzzles?rating_min=1000&rating_max=1400&limit=20"
+        ).get_json()["puzzles"]]
+        assert set(ids) != set(outros)                  # sorteio de fato
+        # Tema raro (8 linhas em 400): a varredura de reserva ainda acha.
+        raro = cli.get("/api/puzzles?rating_min=1000&rating_max=1400&theme=mateIn3&limit=5")
+        assert raro.status_code == 200
+        achados = raro.get_json()["puzzles"]
+        assert achados and all("mateIn3" in p["themes"] for p in achados)
+
+
 def test_esquema_da_base_real(tmp_path):
     caminho = os.environ.get("PUZZLES_DB") or os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(app_mod.__file__))), "puzzles.db"

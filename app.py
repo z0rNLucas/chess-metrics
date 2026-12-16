@@ -1018,6 +1018,48 @@ def api_opening_family():
     return jsonify(family=family, variants=variant_list, stats=total)
 
 
+PUZZLE_SORTEIO_LOTE = 500      # candidatos por rodada de sorteio
+PUZZLE_SORTEIO_RODADAS = 12    # rodadas antes de desistir do sorteio por rowid
+
+
+def _sortear_puzzles(c, rating_min, rating_max, theme, limit):
+    """Sorteia puzzles sem ORDER BY RANDOM().
+
+    Com a base inteira do Lichess (6,2 milhões de linhas) o ORDER BY RANDOM()
+    passava de 9 s porque ordena a faixa inteira. Aqui o sorteio é feito em
+    rowids aleatórios (busca direta na árvore) e o filtro é aplicado neles.
+    """
+    filtro = "rating BETWEEN ? AND ?"
+    extra = [rating_min, rating_max]
+    if theme:
+        # Tema casado como palavra inteira na lista separada por espaços.
+        filtro += " AND (' ' || themes || ' ') LIKE ?"
+        extra.append(f"% {theme} %")
+    colunas = "SELECT id, fen, moves, rating, themes, opening FROM puzzles"
+
+    maior = c.execute("SELECT MAX(rowid) FROM puzzles").fetchone()[0] or 0
+    achados, vistos = [], set()
+    if maior:
+        for _ in range(PUZZLE_SORTEIO_RODADAS):
+            sorteio = [random.randint(1, maior) for _ in range(PUZZLE_SORTEIO_LOTE)]
+            marcas = ",".join("?" * len(sorteio))
+            sql = f"{colunas} WHERE rowid IN ({marcas}) AND {filtro}"
+            for r in c.execute(sql, sorteio + extra):
+                if r["id"] in vistos:
+                    continue
+                vistos.add(r["id"])
+                achados.append(dict(r))
+                if len(achados) >= limit:
+                    return achados
+            if len(achados) >= limit:
+                return achados
+    if achados:
+        return achados
+    # Filtro muito raro: varredura pelo índice de rating, que para no limite.
+    rows = c.execute(f"{colunas} WHERE {filtro} LIMIT ?", extra + [limit]).fetchall()
+    return [dict(r) for r in rows]
+
+
 @app.get("/api/puzzles")
 def api_puzzles():
     """Puzzles sorteados da base do Lichess (CC0) importada por scripts/importar_puzzles.py."""
@@ -1036,17 +1078,9 @@ def api_puzzles():
     if not os.path.exists(PUZZLES_DB):
         return jsonify(error="Base de puzzles não encontrada. Rode scripts/importar_puzzles.py."), 503
 
-    sql = "SELECT id, fen, moves, rating, themes, opening FROM puzzles WHERE rating BETWEEN ? AND ?"
-    params = [rating_min, rating_max]
-    if theme:
-        # Tema casado como palavra inteira na lista separada por espaços.
-        sql += " AND (' ' || themes || ' ') LIKE ?"
-        params.append(f"% {theme} %")
-    sql += " ORDER BY RANDOM() LIMIT ?"
-    params.append(limit)
     with puzzles_db() as c:
-        rows = c.execute(sql, params).fetchall()
-    return jsonify(puzzles=[dict(r) for r in rows], count=len(rows))
+        achados = _sortear_puzzles(c, rating_min, rating_max, theme, limit)
+    return jsonify(puzzles=achados, count=len(achados))
 
 
 def _study_links(opening_name_str):

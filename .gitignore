@@ -1,6 +1,7 @@
 chess.db
 chess.db.*
 puzzles.db
+puzzles.db.*
 *.db-wal
 *.db-shm
 __pycache__/

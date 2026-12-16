@@ -1413,6 +1413,8 @@ body.dark ::selection{background:rgba(224,102,75,.35);color:var(--ink)}
 </style>
 <link rel="stylesheet" href="/static/css/setas-arvore.css">
 <link rel="stylesheet" href="/static/css/aparencia.css">
+<link rel="stylesheet" href="/static/css/setas-usuario.css">
+<link rel="stylesheet" href="/static/css/review-resumo.css">
 <link rel="stylesheet" href="/static/css/puzzles-modos.css">
 <script src="/static/js/aparencia.js"></script>
 </head>
@@ -1921,6 +1923,8 @@ body.dark ::selection{background:rgba(224,102,75,.35);color:var(--ink)}
           <button type="button" id="an-var-voltar">Back to the real move</button>
         </div>
         <div class="an-cards" id="an-cards"></div>
+        <!-- Resumo da partida (dados da Eve; o visual é do Badass). -->
+        <section class="an-resumo" id="an-resumo" aria-label="Game summary" hidden></section>
         <div class="an-arena">
           <div class="an-evalwrap">
             <div class="evalbar" role="img" aria-label="Position evaluation (White’s view)"><i id="an-eval-i"></i></div>
@@ -3581,6 +3585,91 @@ const TB_VIGIA_TENTATIVAS = 2;
 const TB_SETA_TOP1 = ["free-board"];
 const movimentoReduzido = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/* ---- Setas e marcações do usuário (botão direito) ---------------------------
+   Camada totalmente separada das setas do motor: lista própria no estado do
+   tabuleiro, nunca misturada com st.linhas nem com api.setSetas. Nada vai para o
+   backend; some ao recarregar a página. O desenho é do Badass: avisamos por
+   window.chessSetasUsuario.pintar(api, setas, marcas) e pelo evento DOM
+   "board:setas-usuario". O toggle das setas do motor não apaga estas. */
+const TB_CORES_USUARIO = {
+  verde: "#96bc4b",     /* sem modificador */
+  vermelho: "#e06666",  /* Shift */
+  azul: "#5b9bd5",      /* Ctrl (ou Meta) */
+  amarelo: "#f7c631"    /* Alt */
+};
+
+function tbCorUsuario(ev) {
+  if (ev.shiftKey) return TB_CORES_USUARIO.vermelho;
+  if (ev.ctrlKey || ev.metaKey) return TB_CORES_USUARIO.azul;
+  if (ev.altKey) return TB_CORES_USUARIO.amarelo;
+  return TB_CORES_USUARIO.verde;
+}
+
+/* Liga os handlers do botão direito em um tabuleiro. `obterApi` é uma função
+   porque a api só existe depois que criarTabuleiro termina de montar. */
+function tbLigarSetasUsuario(bd, st, obterApi) {
+  st.setasUsuario = [];
+  st.marcasUsuario = [];
+  let origem = null;
+
+  function avisar() {
+    const api = obterApi();
+    if (!api) return;
+    const setas = st.setasUsuario.slice();
+    const marcas = st.marcasUsuario.slice();
+    try {
+      const vis = window.chessSetasUsuario;
+      if (vis && typeof vis.pintar === "function") vis.pintar(api, setas, marcas);
+      bd.dispatchEvent(new CustomEvent("board:setas-usuario", {
+        bubbles: true, detail: {tabuleiro: api.el.id || "", setas: setas, marcas: marcas}
+      }));
+    } catch (_e) { /* camada visual é opcional */ }
+  }
+
+  function limpar() {
+    if (!st.setasUsuario.length && !st.marcasUsuario.length) return;
+    st.setasUsuario = [];
+    st.marcasUsuario = [];
+    avisar();
+  }
+
+  /* Repetir a mesma seta (ou marca) apaga; com outra cor, troca a cor. */
+  function alternarSeta(de, para, cor) {
+    const i = st.setasUsuario.findIndex(s => s.de === de && s.para === para);
+    if (i < 0) st.setasUsuario.push({de: de, para: para, cor: cor});
+    else if (st.setasUsuario[i].cor === cor) st.setasUsuario.splice(i, 1);
+    else st.setasUsuario[i] = {de: de, para: para, cor: cor};
+    avisar();
+  }
+
+  function alternarMarca(casa, cor) {
+    const i = st.marcasUsuario.findIndex(m => m.casa === casa);
+    if (i < 0) st.marcasUsuario.push({casa: casa, cor: cor});
+    else if (st.marcasUsuario[i].cor === cor) st.marcasUsuario.splice(i, 1);
+    else st.marcasUsuario[i] = {casa: casa, cor: cor};
+    avisar();
+  }
+
+  /* O menu do navegador sai só dentro do tabuleiro. */
+  bd.addEventListener("contextmenu", ev => {
+    if (ev.target.closest && ev.target.closest(".sq[data-sq]")) ev.preventDefault();
+  });
+
+  return {
+    limpar: limpar,
+    avisar: avisar,
+    iniciar(casa) { origem = casa; },
+    terminar(casa, ev) {
+      const de = origem;
+      origem = null;
+      if (!de) return;
+      const cor = tbCorUsuario(ev);
+      if (!casa || casa === de) alternarMarca(de, cor);
+      else alternarSeta(de, casa, cor);
+    }
+  };
+}
+
 /* ---- Sons do tabuleiro: arquivos locais em static/sounds (nada vem de CDN) ----
    Origem de cada arquivo e licença: static/sounds/README.md.
    Os sons de peça (move, capture, castle, promote) saíram de chess_sounds.mp4,
@@ -4377,9 +4466,15 @@ async function criarTabuleiro(container, opcoes) {
     return aplicar(de, para, null);
   }
 
+  /* Setas do usuário: valem também em tabuleiro somente leitura (Review, Openings). */
+  const marcacoes = tbLigarSetasUsuario(bd, st, () => api);
+
   bd.addEventListener("pointerdown", ev => {
     const casa = ev.target.closest ? ev.target.closest(".sq[data-sq]") : null;
-    if (!casa || st.animando || soLeitura) return;
+    if (!casa) return;
+    if (ev.button === 2) { ev.preventDefault(); marcacoes.iniciar(casa.dataset.sq); return; }
+    if (ev.button === 0) marcacoes.limpar();
+    if (st.animando || soLeitura) return;
     ev.preventDefault();
     fecharPromocao();
     const nome = casa.dataset.sq;
@@ -4425,7 +4520,28 @@ async function criarTabuleiro(container, opcoes) {
     }
     voltarOrigem(d.clone);
   }
-  bd.addEventListener("pointerup", soltar);
+  /* Casa sob o ponteiro. O elementFromPoint pode cair na camada das peças (que
+     fica por cima das casas), então a geometria do tabuleiro é o caminho
+     confiável: 8 colunas e 8 linhas iguais, invertidas quando a vista é das pretas. */
+  function casaNoPonto(x, y) {
+    const el = document.elementFromPoint(x, y);
+    const sq = el && el.closest ? el.closest(".sq[data-sq]") : null;
+    if (sq) return sq.dataset.sq;
+    const r = bd.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    if (x < r.left || x > r.right || y < r.top || y > r.bottom) return null;
+    const col = Math.min(7, Math.max(0, Math.floor((x - r.left) / (r.width / 8))));
+    const lin = Math.min(7, Math.max(0, Math.floor((y - r.top) / (r.height / 8))));
+    const coluna = st.pov === "b" ? 7 - col : col;
+    const linha = st.pov === "b" ? lin + 1 : 8 - lin;
+    return "abcdefgh"[coluna] + linha;
+  }
+
+  bd.addEventListener("pointerup", ev => {
+    if (ev.button !== 2) { soltar(ev); return; }
+    ev.preventDefault();
+    marcacoes.terminar(casaNoPonto(ev.clientX, ev.clientY), ev);
+  });
   bd.addEventListener("pointercancel", () => {
     const d = st.drag;
     st.drag = null;
@@ -4509,7 +4625,13 @@ async function criarTabuleiro(container, opcoes) {
     emXequeMate() { return st.jogo.isCheckmate(); },
     reiniciar() { st.sans = []; posicionar(0); tocarSom("game-start"); },
     desfazer() { if (st.idx > 0) { st.sans = st.sans.slice(0, st.idx - 1); posicionar(st.sans.length); } },
-    setPov(cor) { st.pov = cor === "b" ? "b" : "w"; desenhar(); if (window.chessSetas) window.chessSetas.reorientar(api); },
+    setPov(cor) {
+      st.pov = cor === "b" ? "b" : "w";
+      desenhar();
+      if (window.chessSetas) window.chessSetas.reorientar(api);
+      /* A camada do usuário também precisa ser redesenhada na nova orientação. */
+      marcacoes.avisar();
+    },
     /* Setas do melhor lance: [{de, para, cor, rank}] (desenho em static/js/setas-arvore.js).
        Na aba Board fica só a seta de rank 1; o painel de linhas continua com 3. */
     setSetas(lista) {
@@ -4537,7 +4659,12 @@ async function criarTabuleiro(container, opcoes) {
       if (raiz) raiz.classList.toggle("so-leitura", soLeitura);
       if (soLeitura) { st.sel = null; st.drag = null; desenhar(); }
     },
-    somenteLeitura() { return soLeitura; }
+    somenteLeitura() { return soLeitura; },
+    /* Camada do usuário (botão direito), separada das setas do motor. */
+    setasUsuario() { return st.setasUsuario.slice(); },
+    marcasUsuario() { return st.marcasUsuario.slice(); },
+    limparSetasUsuario() { marcacoes.limpar(); },
+    coresUsuario() { return Object.assign({}, TB_CORES_USUARIO); }
   };
 
   montarCasas();
@@ -6197,6 +6324,145 @@ function anPintarCards() {
       </div>
     </div>`;
   }).join("");
+  anPintarResumo();
+}
+
+/* ---- Rating estimado a partir da precisão ----------------------------------
+   Não existe fórmula oficial: nem o chess.com publica o CAPS2, nem o Lichess
+   converte precisão em Elo. O único conjunto de dados público que achei é o
+   estudo do GM Larry Kaufman (agosto/2023, partidas rápidas de 10+0 do
+   chess.com), resumido em https://chessrank.org/blog/chess-accuracy-by-rating:
+   1000 -> 75,7% | 1600 -> 80,6% | 2000 -> 83,9%. Entre esses pontos a relação é
+   quase reta (~122 Elo por ponto de precisão), então interpolamos linearmente e
+   extrapolamos pela inclinação das pontas. O próprio estudo avisa que abaixo de
+   80% a conta superestima em torno de 100 Elo, e que vale para a MÉDIA de várias
+   partidas, não para uma só. Por isso o número aparece sempre como "estimated".
+   Nossa precisão é a do Lichess (anPrecisaoPartida), que não é a mesma escala do
+   chess.com: mais um motivo para tratar o valor como indicação, não medida. */
+const AN_RATING_ANCORAS = [
+  {acc: 75.7, elo: 1000},
+  {acc: 80.6, elo: 1600},
+  {acc: 83.9, elo: 2000}
+];
+const AN_RATING_FONTE = "Kaufman (2023), via chessrank.org";
+/* Medido aqui: 19 partidas (38 observações, profundidade 16) comparando o número
+   com o Elo do cabeçalho do PGN. Erro absoluto médio de 765 Elo, viés de -175 e
+   correlação de apenas 0,40 entre precisão e Elo. Ou seja: serve de indicação
+   grosseira, e a margem vai escrita ao lado do número. */
+const AN_RATING_ERRO = 765;
+
+function anRatingEstimado(acc) {
+  if (typeof acc !== "number" || !Number.isFinite(acc)) return null;
+  const a = AN_RATING_ANCORAS;
+  let i = 0;
+  if (acc >= a[a.length - 1].acc) i = a.length - 2;        /* extrapola pelo trecho de cima */
+  else { while (i < a.length - 2 && acc > a[i + 1].acc) i += 1; }
+  const p = a[i], q = a[i + 1];
+  const inclinacao = (q.elo - p.elo) / (q.acc - p.acc);
+  const elo = p.elo + (acc - p.acc) * inclinacao;
+  /* Arredonda em 25 para não passar a ideia de precisão que o número não tem. */
+  return Math.max(400, Math.min(2800, Math.round(elo / 25) * 25));
+}
+
+/* ---- Resumo da partida (antes da lista lance a lance) ----
+   Tudo sai do que já existe: anPrecisaoPartida para a precisão e analise.classes
+   (cmClassificar/AN_CLASSES) para a contagem. Calculado no cliente de propósito:
+   cps, bests e classes só existem aqui, porque a análise roda no Stockfish WASM
+   do navegador; um endpoint teria de receber de volta os mesmos dados ou
+   reanalisar a partida no servidor, duplicando a lógica sem ganho. */
+function anContarClasses() {
+  const saida = {w: {}, b: {}};
+  AN_CLASSES.forEach(c => { saida.w[c.id] = 0; saida.b[c.id] = 0; });
+  analise.classes.forEach((c, i) => {
+    if (!c) return;
+    const lado = i % 2 === 0 ? "w" : "b";
+    if (saida[lado][c.id] !== undefined) saida[lado][c.id] += 1;
+  });
+  return saida;
+}
+
+function anResumoDados() {
+  const prec = anPrecisaoPartida(anPrefixoCps());
+  const classes = anContarClasses();
+  const lado = cor => ({
+    nome: cor === "w" ? (analise.brancas || "White") : (analise.pretas || "Black"),
+    elo: cor === "w" ? (analise.eloBrancas || "") : (analise.eloPretas || ""),
+    precisao: prec[cor],
+    ratingEstimado: anRatingEstimado(prec[cor]),
+    classes: classes[cor]
+  });
+  return {
+    parcial: analise.rodando === true,
+    lances: analise.sans.length,
+    analisados: anPrefixoCps().length,
+    w: lado("w"),
+    b: lado("b")
+  };
+}
+
+function anPintarResumo() {
+  const el = $("#an-resumo");
+  if (!el) return;
+  if (!analise.sans.length) { el.hidden = true; el.innerHTML = ""; return; }
+  const d = anResumoDados();
+  if (window.chessResumoVisual) {
+    const mRes = /\[Result "([^"]+)"\]/.exec(analise.pgn || "");
+    /* margemRating: erro medido do número (±765 Elo). O visual pode mostrá-lo
+       junto do rating; sem isso o painel passa uma confiança que o dado não tem. */
+    window.chessResumoVisual.pintar(el, d, {
+      id: analise.id, resultado: mRes ? mRes[1] : "",
+      fonteRating: AN_RATING_FONTE, margemRating: AN_RATING_ERRO
+    });
+    return;
+  }
+  const parcial = d.parcial ? ' <span class="hint">partial</span>' : "";
+  const num = v => (typeof v === "number" ? v.toFixed(1) + "%" : "–");
+  const colunas = AN_CLASSES.filter(c => d.w.classes[c.id] || d.b.classes[c.id]);
+  /* Enquanto a fila roda a precisão só cobre as primeiras posições (quase sempre
+     de livro), e o número viraria um rating absurdo: só sai no fim. Nas pontas da
+     escala o valor é marcado como limite, não como medida. */
+  const ratingTexto = v => {
+    if (d.parcial) return "–";
+    if (v === null) return "–";
+    if (v >= 2800) return "2800+";
+    if (v <= 400) return "&lt;400";
+    return v + ' <small class="rs-margem">±' + AN_RATING_ERRO + "</small>";
+  };
+  const lado = (cor, dados) => `<div class="rs-lado" data-cor="${cor}">
+    <span class="rs-nome">${escapeHtml(dados.nome)}</span>
+    ${dados.elo ? `<span class="rs-elo">${escapeHtml(String(dados.elo))}</span>` : ""}
+    <span class="rs-prec">${num(dados.precisao)} <small>accuracy${parcial}</small></span>
+    <span class="rs-rating">${ratingTexto(dados.ratingEstimado)}
+      <small>estimated rating</small></span>
+    <ul class="rs-classes">${colunas.map(c => `<li class="${c.cls}">
+      <span class="rs-c-n">${dados.classes[c.id]}</span>
+      <span class="rs-c-r">${escapeHtml(c.rot)}</span></li>`).join("")}</ul>
+  </div>`;
+  el.innerHTML = `<header class="rs-topo">
+      <h3>Game summary</h3>
+      <span class="hint">${d.analisados} of ${d.lances + 1} positions analyzed</span>
+      <button type="button" id="an-rever">Start review</button>
+    </header>
+    <div class="rs-lados">${lado("w", d.w)}${lado("b", d.b)}</div>
+    <p class="rs-nota hint">Estimated rating comes from accuracy
+      (${escapeHtml(AN_RATING_FONTE)}) and is a rough indication, not a measured
+      rating: on 19 analyzed games it missed the player’s real rating by about
+      ${AN_RATING_ERRO} points on average.</p>`;
+  el.hidden = false;
+}
+
+/* Mesmos dados para a camada visual (avatares, cartões): só leitura. */
+window.chessReviewResumo = () => (analise.sans.length ? anResumoDados() : null);
+
+/* "Start review": só entra na lista lance a lance que já existe. Se a fila foi
+   cancelada e faltam posições, reabre o mesmo PGN pelo caminho normal. */
+function anComecarRevisao() {
+  const faltam = analise.cps.some(c => typeof c !== "number");
+  if (!analise.rodando && faltam && analise.pgn) { anAbrirPgn(analise.pgn, analise.url); return; }
+  anPararAuto();
+  anIrPara(1);
+  const lista = $("#an-moves");
+  if (lista) lista.scrollIntoView({behavior: movimentoReduzido() ? "auto" : "smooth", block: "center"});
 }
 
 /* ---- Tempo gasto em cada lance ----
@@ -6576,6 +6842,8 @@ async function anAbrirPgn(pgn, url) {
   /* Limpa o resultado da partida anterior para não misturar números. */
   const elCards = $("#an-cards");
   if (elCards) elCards.innerHTML = "";
+  const elResumo = $("#an-resumo");
+  if (elResumo) { elResumo.innerHTML = ""; elResumo.hidden = true; }
   if (analise.chart) { analise.chart.destroy(); analise.chart = null; }
 
   $("#an-painel").hidden = false;
@@ -6783,6 +7051,7 @@ function anLigarEventos() {
       else anIrPara(st.sans.length, true);
       return;
     }
+    if (ev.target.closest("#an-rever")) { anComecarRevisao(); return; }
     if (ev.target.closest("#an-play")) { anAlternarAuto(); return; }
     if (ev.target.closest("#an-cancelar")) { anCancelar(); anMsg("Analysis canceled."); return; }
     if (ev.target.closest("#an-var-voltar")) { anPararAuto(); anVoltarAoReal(); return; }
@@ -7574,6 +7843,8 @@ window.dadosProntos = () => dadosCarregados;
 <script src="/static/js/content.js"></script>
 <script src="/static/js/features.js"></script>
 <script src="/static/js/setas-arvore.js"></script>
+<script src="/static/js/setas-usuario.js"></script>
+<script src="/static/js/review-resumo.js"></script>
 <script src="/static/js/puzzles-modos.js"></script>
 </body>
 </html>

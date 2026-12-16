@@ -37,16 +37,24 @@
     {id: "bw", nome: "Black & white"},
     {id: "ocean", nome: "Ocean"}
   ];
-  const PADRAO = {v: 1, pecas: "cburnett", tabuleiro: "sumula"};
+  /* Batch 6: paletas das setas do usuário. As cores ficam em static/css/setas-usuario.css
+     ([data-setas-paleta]); aqui só as amostras do painel. */
+  const PALETAS = [
+    {id: "padrao", nome: "Default", desc: "Same look as the engine arrow", c: ["#96bc4b", "#d9412b", "#3d8bd4", "#f2c12e"]},
+    {id: "alto", nome: "High contrast", desc: "Bright fill, near-black outline", c: ["#3ee66a", "#ff4d3d", "#52a8ff", "#ffe14a"]},
+    {id: "dalton", nome: "Color-blind safe", desc: "Okabe–Ito palette", c: ["#009e73", "#d55e00", "#0072b2", "#f0e442"]}
+  ];
+  const PADRAO = {v: 1, pecas: "cburnett", tabuleiro: "sumula", setas: "padrao"};
 
   const setDe = id => SETS.find(s => s.id === id) || SETS[0];
   const temaDe = id => TEMAS.find(t => t.id === id) || TEMAS[0];
+  const paletaDe = id => PALETAS.find(p => p.id === id) || PALETAS[0];
 
   function ler() {
     let c = null;
     try { c = JSON.parse(localStorage.getItem(CHAVE) || "null"); } catch (_e) { c = null; }
     c = c && typeof c === "object" ? c : {};
-    return {v: 1, pecas: setDe(c.pecas).id, tabuleiro: temaDe(c.tabuleiro).id};
+    return {v: 1, pecas: setDe(c.pecas).id, tabuleiro: temaDe(c.tabuleiro).id, setas: paletaDe(c.setas).id};
   }
 
   function gravar(cfg) {
@@ -70,10 +78,11 @@
   }
 
   function aplicar(cfg, gravarTambem) {
-    atual = {v: 1, pecas: setDe(cfg.pecas).id, tabuleiro: temaDe(cfg.tabuleiro).id};
+    atual = {v: 1, pecas: setDe(cfg.pecas).id, tabuleiro: temaDe(cfg.tabuleiro).id, setas: paletaDe(cfg.setas).id};
     const html = document.documentElement;
     html.setAttribute("data-piece-set", atual.pecas);
     html.setAttribute("data-board-theme", atual.tabuleiro);
+    html.setAttribute("data-setas-paleta", atual.setas);
     window.chessPecaBase = BASE + setDe(atual.pecas).pasta;
     if (gravarTambem) gravar(atual);
     if (document.body) trocarPecas();
@@ -135,6 +144,11 @@
     if (!painel) return;
     painel.querySelectorAll("[data-ap-set]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.apSet === atual.pecas)));
     painel.querySelectorAll("[data-ap-tema]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.apTema === atual.tabuleiro)));
+    painel.querySelectorAll("[data-ap-setas]").forEach(b => {
+      const sim = b.dataset.apSetas === atual.setas;
+      b.setAttribute("aria-checked", String(sim));
+      b.tabIndex = sim ? 0 : -1;
+    });
     if (credito) {
       const s = setDe(atual.pecas);
       credito.textContent = `Pieces: ${s.nome} by ${s.autor} (${s.lic}).`;
@@ -144,7 +158,7 @@
   function secao(titulo, itens) {
     const sec = el("section", "ap-sec");
     const h = el("h3", "ap-h", titulo);
-    h.id = "ap-h-" + titulo.toLowerCase();
+    h.id = "ap-h-" + titulo.toLowerCase().replace(/[^a-z0-9]+/g, "-");
     const grade = el("div", "ap-grade");
     grade.setAttribute("role", "group");
     grade.setAttribute("aria-labelledby", h.id);
@@ -202,16 +216,45 @@
       return b;
     });
 
+    /* Grupo "Arrow colors": radiogroup (uma escolha só), setas do teclado trocam. */
+    const opsSetas = PALETAS.map(p => {
+      const b = el("button", "ap-op");
+      b.type = "button";
+      b.dataset.apSetas = p.id;
+      b.setAttribute("role", "radio");
+      const sw = el("span", "sw");
+      sw.setAttribute("aria-hidden", "true");
+      p.c.forEach(cor => { const i = el("i"); i.style.background = cor; sw.appendChild(i); });
+      b.append(sw, el("span", "", p.nome), el("small", "", p.desc));
+      return b;
+    });
+    const secSetas = secao("Arrow colors", opsSetas);
+    const grupoSetas = secSetas.querySelector(".ap-grade");
+    grupoSetas.className = "ap-setas";
+    grupoSetas.setAttribute("role", "radiogroup");
+    grupoSetas.addEventListener("keydown", ev => {
+      const passo = {ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1}[ev.key];
+      if (!passo) return;
+      ev.preventDefault();
+      const i = PALETAS.findIndex(p => p.id === atual.setas);
+      const prox = PALETAS[(i + passo + PALETAS.length) % PALETAS.length];
+      aplicar(Object.assign({}, atual, {setas: prox.id}), true);
+      const alvo = grupoSetas.querySelector(`[data-ap-setas="${prox.id}"]`);
+      if (alvo) alvo.focus();
+    });
+
     credito = el("p", "ap-credito");
-    painel.append(topo, secao("Pieces", cardsSet), secao("Board", cardsTema), credito);
+    painel.append(topo, secao("Pieces", cardsSet), secao("Board", cardsTema), secSetas, credito);
     h2.insertAdjacentElement("afterend", painel);
     marcarCards();
 
     painel.addEventListener("click", ev => {
+      const pa = ev.target.closest("[data-ap-setas]");
+      if (pa) { aplicar(Object.assign({}, atual, {setas: pa.dataset.apSetas}), true); return; }
       const s = ev.target.closest("[data-ap-set]");
-      if (s) { aplicar({pecas: s.dataset.apSet, tabuleiro: atual.tabuleiro}, true); return; }
+      if (s) { aplicar(Object.assign({}, atual, {pecas: s.dataset.apSet}), true); return; }
       const t = ev.target.closest("[data-ap-tema]");
-      if (t) aplicar({pecas: atual.pecas, tabuleiro: t.dataset.apTema}, true);
+      if (t) aplicar(Object.assign({}, atual, {tabuleiro: t.dataset.apTema}), true);
     });
     restaurar.addEventListener("click", () => aplicar(PADRAO, true));
     fechar.addEventListener("click", () => abrir(false));
@@ -318,6 +361,7 @@
     aplicar: cfg => aplicar(Object.assign({}, atual, cfg || {}), true),
     sets: SETS.map(s => Object.assign({}, s)),
     temas: TEMAS.map(t => t.id),
+    paletasSetas: PALETAS.map(p => p.id),
     /* statusAnalise(elementoDoTabuleiroOuTbEng, "calculando" | "pronto" | "erro") */
     statusAnalise(alvo, estado) {
       const eng = alvo && alvo.classList && alvo.classList.contains("tb-eng") ? alvo

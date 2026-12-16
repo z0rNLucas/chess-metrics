@@ -146,7 +146,8 @@
   }
 
   /* Chamado pelo criarTabuleiro: api.setSetas(lista) e api.setPov(cor). */
-  window.chessSetas = {pintar, reorientar: desenharSetas, destacar};
+  /* geometria(de, para, pov, rank) também serve à camada do usuário (setas-usuario.js). */
+  window.chessSetas = {pintar, reorientar: desenharSetas, destacar, geometria};
 
   /* ================= Toggle + sidebar top 3 ================= */
 
@@ -162,15 +163,27 @@
     const idTg = idLivre("toggle-setas", tipo);
     const idTop = idLivre("top3-lances", tipo);
 
+    /* Batch 6: o antigo "Arrows" virou "Engine". Desligado, some a seta da engine e o
+       painel de lances; as setas do usuário (botão direito) continuam. Mesma chave. */
     const rotulo = criar("label", "setas-tg");
     const soMelhor = tipo === "board";
-    rotulo.title = soMelhor ? "Show the engine’s best move as an arrow" : "Show the engine’s top 3 moves as arrows";
+    rotulo.title = soMelhor ? "Show the engine’s best move (arrow and panel). Your own arrows stay."
+      : "Show the engine’s top 3 moves (arrows and panel). Your own arrows stay.";
     const tg = criar("input", "toggle-setas");
     tg.type = "checkbox";
     tg.id = idTg;
     tg.setAttribute("role", "switch");
     tg.setAttribute("aria-controls", idTop);
-    rotulo.append(tg, criar("span", "setas-tg-txt", "Arrows"));
+    tg.setAttribute("aria-label", "Engine suggestions");
+    const olho = criarSvg("svg", {"class": "eng-ic", viewBox: "0 0 24 24", "aria-hidden": "true", focusable: "false"});
+    const on = criarSvg("g", {"class": "eng-on"});
+    on.append(criarSvg("path", {d: "M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z"}),
+      criarSvg("circle", {cx: 12, cy: 12, r: 2.8}));
+    const off = criarSvg("g", {"class": "eng-off"});
+    off.append(criarSvg("path", {d: "M2.5 12s3.5-6.5 9.5-6.5c2 0 3.7.7 5.1 1.7M21.5 12s-3.5 6.5-9.5 6.5c-2 0-3.7-.7-5.1-1.7"}),
+      criarSvg("path", {d: "M4 20 20 4"}));
+    olho.append(on, off);
+    rotulo.append(tg, olho, criar("span", "setas-tg-txt", "Engine"));
     topo.insertBefore(rotulo, topo.firstChild);
 
     const box = criar("section", "top3-box");

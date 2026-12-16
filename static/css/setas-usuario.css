@@ -1,0 +1,92 @@
+/* Batch 6 (visual): setas e marcações do usuário (botão direito), paletas de cor
+   das setas e toggle "Engine". Tema Súmula. A lógica dos cliques é da Eve
+   (tbLigarSetasUsuario em index.html); aqui só o desenho. */
+
+/* ---------- Paletas: uma constante por paleta ----------
+   Verde = sem tecla, vermelho = Shift, azul = Ctrl, amarelo = Alt.
+   A borda escura segura o contraste nas casas claras; o preenchimento, nas escuras.
+   A paleta vem de chess_board_config.setas (static/js/aparencia.js → html[data-setas-paleta]). */
+:root,[data-setas-paleta="padrao"]{
+  --ua-verde:#96bc4b;--ua-vermelho:#d9412b;--ua-azul:#3d8bd4;--ua-amarelo:#f2c12e;
+  --ua-op:.75;--ua-borda-claro:rgba(30,42,47,.55);--ua-borda-escuro:rgba(10,10,14,.7);--ua-borda-extra:.08px;
+}
+[data-setas-paleta="alto"]{
+  --ua-verde:#3ee66a;--ua-vermelho:#ff4d3d;--ua-azul:#52a8ff;--ua-amarelo:#ffe14a;
+  --ua-op:.95;--ua-borda-claro:rgba(11,15,18,.95);--ua-borda-escuro:rgba(11,15,18,.95);--ua-borda-extra:.12px;
+}
+[data-setas-paleta="dalton"]{   /* Okabe-Ito: seguro para protanopia, deuteranopia e tritanopia */
+  --ua-verde:#009e73;--ua-vermelho:#d55e00;--ua-azul:#0072b2;--ua-amarelo:#f0e442;
+  --ua-op:.8;--ua-borda-claro:rgba(30,42,47,.6);--ua-borda-escuro:rgba(10,10,14,.75);--ua-borda-extra:.08px;
+}
+
+/* ---------- Camada do usuário: acima das casas e da engine (z 3), abaixo da animação (z 50) ---------- */
+.tb-user-arrows{
+  position:absolute;inset:0;width:100%;height:100%;z-index:4;
+  pointer-events:none;overflow:visible;--ua-b:var(--ua-borda-claro);
+}
+body.dark .tb-user-arrows{--ua-b:var(--ua-borda-escuro)}
+.ua[data-cor="verde"]{color:var(--ua-verde)}
+.ua[data-cor="vermelho"]{color:var(--ua-vermelho)}
+.ua[data-cor="azul"]{color:var(--ua-azul)}
+.ua[data-cor="amarelo"]{color:var(--ua-amarelo)}
+/* Mesma espessura, ponta e opacidade da seta da engine (rank 1). */
+.ua-seta{opacity:var(--ua-op);animation:ua-in .12s ease-out}
+.ua-seta polyline{fill:none;stroke-linecap:butt;stroke-linejoin:miter}
+.ua-seta .ta-cor polyline{stroke:currentColor;stroke-width:var(--w)}
+.ua-seta .ta-cor polygon{fill:currentColor;stroke:none}
+.ua-seta .ta-borda polyline{stroke:var(--ua-b);stroke-width:calc(var(--w) + var(--ua-borda-extra))}
+.ua-seta .ta-borda polygon{fill:var(--ua-b);stroke:var(--ua-b);stroke-width:var(--ua-borda-extra);stroke-linejoin:round}
+/* Marcação de casa: anel na borda da casa, sem cobrir a peça. */
+.ua-casa{opacity:var(--ua-op);animation:ua-in .12s ease-out}
+.ua-casa circle{fill:none}
+.ua-casa .b{stroke:var(--ua-b);stroke-width:.105px}
+.ua-casa .c{stroke:currentColor;stroke-width:.065px}
+@keyframes ua-in{from{opacity:0}}
+
+/* ---------- Legenda dos atalhos ---------- */
+.ua-leg{
+  display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:10px 0 0;
+  font:500 12px/1.4 var(--mono);color:var(--ink-2);
+}
+.ua-leg span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.ua-leg kbd{
+  font:600 11px/1.5 var(--mono);color:var(--ink);background:var(--paper);
+  border:1.5px solid var(--ink);border-bottom-width:2.5px;border-radius:2px;padding:0 5px;
+}
+.ua-leg i{display:inline-block;width:11px;height:11px;border-radius:50%;border:1.5px solid var(--ink)}
+.ua-leg i[data-cor="verde"]{background:var(--ua-verde)}
+.ua-leg i[data-cor="vermelho"]{background:var(--ua-vermelho)}
+.ua-leg i[data-cor="azul"]{background:var(--ua-azul)}
+.ua-leg i[data-cor="amarelo"]{background:var(--ua-amarelo)}
+/* Tela de toque não tem botão direito: a legenda só aparece com mouse. */
+@media(hover:none){.ua-leg{display:none}}
+.an-board-col>.ua-leg{margin-top:8px}
+
+/* ---------- Toggle "Engine" (estende o .setas-tg de setas-arvore.css) ---------- */
+.setas-tg .eng-ic{width:16px;height:16px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.setas-tg .eng-off{display:none}
+.setas-tg input:not(:checked) ~ .eng-ic .eng-on{display:none}
+.setas-tg input:not(:checked) ~ .eng-ic .eng-off{display:inline}
+.setas-tg input:not(:checked) ~ .setas-tg-txt{color:var(--ink-2)}
+
+/* ---------- Painel Appearance: grupo "Arrow colors" ---------- */
+.ap-setas{display:flex;flex-direction:column;gap:6px}
+.ap-op{
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:2px 10px;
+  width:100%;margin:0;padding:8px 10px;text-align:left;cursor:pointer;
+  font:600 14px var(--sans);color:var(--ink);background:var(--paper);
+  border:1.5px solid var(--ink);border-radius:2px;box-shadow:none;transform:none;
+}
+.ap-op:hover{background:var(--kraft-2)}
+.ap-op:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.ap-op[aria-checked="true"]{background:var(--kraft);box-shadow:inset 0 0 0 2px var(--ink)}
+.ap-op small{grid-column:2;font:500 11px var(--mono);color:var(--ink-2)}
+.ap-op .sw{display:flex;gap:3px;grid-row:span 2}
+.ap-op .sw i{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--ink)}
+
+@media(max-width:600px){
+  .ua-leg{font-size:11px;gap:6px 10px}
+}
+@media(prefers-reduced-motion:reduce){
+  .ua-seta,.ua-casa{animation:none}
+}
