@@ -1,0 +1,143 @@
+/* Batch 5 (visual): Puzzles em dois modos.
+   Normal = calma: verde-floresta + dourado. Rush = urgência: vermelho-escuro + âmbar. */
+#view-desafios{
+  --pzn:#1F4D3A;--pzn-2:#2B6449;--pzn-ouro:#E3C15A;--pzn-txt:#1F4D3A;
+  --pzr:#5C1010;--pzr-2:#7A1818;--pzr-ambar:#F5A524;--pzr-luz:#FFD27A;--pzr-txt:#7A1818;
+  --pz-claro:#F2ECDF;
+}
+body.dark #view-desafios{--pzn-txt:#6FB58F;--pzr-txt:#F08A6A}
+
+/* ---------- Cards de seleção de modo ---------- */
+#view-desafios.pz-on .dz-barra{display:none}
+.pz-modos{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:4px 0 18px}
+.pz-card{
+  display:flex;align-items:flex-start;gap:14px;padding:16px 18px;text-align:left;min-height:104px;
+  background:var(--surface-2);border:2px solid currentColor;border-left-width:8px;border-radius:var(--radius);
+  font-weight:400;
+}
+.pz-card-normal{color:var(--pzn-txt)}
+.pz-card-rush{color:var(--pzr-txt)}
+.pz-card:hover{background:var(--kraft-2);border-color:currentColor}
+.pz-card-ic{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;border:2px solid currentColor}
+.pz-card-ic svg{width:26px;height:26px}
+.pz-card-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.pz-card-t{font:600 1.35rem/1.1 var(--serif);letter-spacing:-.01em}
+.pz-card-d{font-size:.9rem;color:var(--text-2)}
+.pz-card-x{font:500 .74rem var(--mono);letter-spacing:.04em;color:var(--text-3)}
+/* Modo ativo: card cheio na cor do modo */
+.pz-card-normal[aria-pressed="true"]{background:var(--pzn);border-color:var(--pzn);color:var(--pz-claro)}
+.pz-card-normal[aria-pressed="true"] .pz-card-ic{color:var(--pzn-ouro);border-color:var(--pzn-ouro)}
+.pz-card-rush[aria-pressed="true"]{background:var(--pzr);border-color:var(--pzr);color:var(--pz-claro)}
+.pz-card-rush[aria-pressed="true"] .pz-card-ic{color:var(--pzr-ambar);border-color:var(--pzr-ambar)}
+.pz-card[aria-pressed="true"] .pz-card-d{color:rgba(242,236,223,.88)}
+.pz-card[aria-pressed="true"] .pz-card-x{color:rgba(242,236,223,.75)}
+.pz-card[aria-pressed="true"]:hover{filter:brightness(1.06)}
+
+/* Moldura do bloco inteiro na cor do modo: dá para saber o modo de longe */
+#view-desafios[data-pz-modo="normal"] .box{border-top:5px solid var(--pzn)}
+#view-desafios[data-pz-modo="rush"] .box{border-top:5px solid var(--pzr)}
+#view-desafios[data-pz-modo="normal"] #desafio-board .chessboard{box-shadow:0 0 0 3px var(--pzn)}
+#view-desafios[data-pz-modo="rush"] #rush-board .chessboard{box-shadow:0 0 0 3px var(--pzr-2)}
+#view-desafios #desafio-normal:not([hidden]),#view-desafios #rush-painel:not([hidden]){animation:pz-entra .22s var(--ease)}
+@keyframes pz-entra{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ---------- Vidas (corações cheios / vazios) ---------- */
+.pz-vidas{display:inline-flex;gap:6px}
+.pz-vida{position:relative;display:inline-block;width:26px;height:26px}
+.pz-vida svg{position:absolute;inset:0;width:100%;height:100%}
+.pz-vida .pz-v-vazia{display:none}
+.pz-vida.perdida .pz-v-cheia{display:none}
+.pz-vida.perdida .pz-v-vazia{display:block;opacity:.55}
+
+/* ---------- Normal: HUD calmo, sem relógio ---------- */
+.pz-hud{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.pz-hud-n{
+  margin-bottom:12px;padding:10px 16px;border-radius:var(--radius);
+  background:var(--pzn);color:var(--pz-claro);
+}
+.pz-hud-n .pz-vidas{color:var(--pzn-ouro)}
+.pz-tag{font:600 .72rem var(--mono);letter-spacing:.14em;text-transform:uppercase;padding:3px 8px;border:1.5px solid currentColor;border-radius:2px}
+.pz-hud-n .pz-tag{color:var(--pzn-ouro)}
+.pz-stats{margin-left:auto;font-size:.95rem;font-variant-numeric:tabular-nums}
+.pz-stats b{font:600 1.25rem var(--serif);color:var(--pzn-ouro)}
+.pz-st-l{opacity:.85}
+.pz-sep{opacity:.5}
+#view-desafios[data-pz-modo="normal"] #desafio-msg.certo{color:var(--pzn-txt)}
+#view-desafios[data-pz-modo="normal"] #desafio-novo{background:var(--pzn);border-color:var(--pzn);color:var(--pz-claro)}
+#view-desafios[data-pz-modo="normal"] #desafio-novo:hover{background:var(--pzn-2)}
+#view-desafios[data-pz-modo="normal"] #desafio-novo.pz-pronto{
+  background:var(--pzn-ouro);border-color:var(--pzn);color:var(--pzn);box-shadow:0 0 0 3px rgba(227,193,90,.45);
+}
+/* Contexto próprio: o resumo (z 60) cobre o overlay de animação (z 50) do
+   tabuleiro sem passar por cima da topbar (z 40) e dos filtros fixos (z 30). */
+.pz-arena{position:relative;isolation:isolate;z-index:0}
+
+/* Resumo ao fim do Normal (por cima da arena) */
+.pz-resumo{
+  position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  padding:24px;text-align:center;background:rgba(31,77,58,.94);color:var(--pz-claro);border-radius:var(--radius);
+}
+.pz-resumo h4{margin:0;font:600 1.8rem var(--serif)}
+.pz-res-grade{display:grid;grid-template-columns:repeat(3,minmax(84px,1fr));gap:12px}
+.pz-res-c{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 12px;border:1.5px solid rgba(227,193,90,.6)}
+.pz-res-c b{font:600 2.2rem/1 var(--serif);color:var(--pzn-ouro)}
+.pz-res-c small{font:500 .74rem var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.pz-res-btn{background:var(--pzn-ouro);border-color:var(--pzn-ouro);color:var(--pzn);font-weight:700;padding:10px 20px}
+.pz-res-btn:hover{background:#EDD27F;border-color:#EDD27F}
+
+/* ---------- Rush: relógio grande no topo, barra que encolhe, acertos no canto ---------- */
+#view-desafios.pz-on #rush-painel{display:flex;flex-direction:column}
+#view-desafios.pz-on #rush-painel .rush-hud{order:-1}
+#view-desafios.pz-on .rush-topo strong,#view-desafios.pz-on #rush-fechar{display:none}
+.pz-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+#view-desafios.pz-on .rush-hud{
+  position:relative;display:grid;grid-template-columns:1fr auto;grid-template-areas:"tempo acertos" "barra barra" "info vidas";
+  align-items:center;gap:8px 16px;margin-bottom:14px;padding:14px 18px 12px;
+  background:var(--pzr);color:var(--pz-claro);border-radius:var(--radius);
+}
+#view-desafios.pz-on .rush-hud .rush-tempo{
+  grid-area:tempo;font:700 clamp(3rem,7vw,4.6rem)/1 var(--mono);letter-spacing:-.02em;color:var(--pzr-ambar);
+}
+#view-desafios.pz-on .rush-hud .rush-tempo.urgente{color:var(--pzr-luz)}
+#view-desafios.pz-on .rush-hud #rush-info{grid-area:info;color:rgba(242,236,223,.85)}
+.pz-acertos{grid-area:acertos;display:flex;flex-direction:column;align-items:flex-end;line-height:1}
+.pz-acertos b{font:700 clamp(2.6rem,6vw,3.8rem)/1 var(--serif);color:var(--pz-claro)}
+.pz-acertos small{font:500 .72rem var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--pzr-ambar)}
+.pz-vidas-r{grid-area:vidas;justify-self:end;color:var(--pzr-ambar)}
+.pz-vidas-r .pz-vida{width:22px;height:22px}
+.pz-tempo-barra{grid-area:barra;display:block;height:10px;background:rgba(0,0,0,.35);border-radius:999px;overflow:hidden}
+.pz-tempo-barra i{display:block;height:100%;width:100%;background:var(--pzr-ambar);border-radius:999px;transition:width 1s linear}
+.pz-tempo-barra.urgente i{background:var(--pzr-luz)}
+.pz-tempo-barra.pisca i{animation:pz-pisca .4s steps(2,jump-none) 1}
+.pz-tempo-barra.pisca{box-shadow:0 0 0 2px #fff}
+@keyframes pz-pisca{50%{background:#fff}}
+#view-desafios.pz-on #rush-start{background:var(--pzr-ambar);border-color:var(--pzr-ambar);color:#2A0A0A;font-weight:700;padding:9px 20px}
+#view-desafios.pz-on #rush-start:hover{background:var(--pzr-luz)}
+#view-desafios.pz-on #rush-msg.errado{color:var(--pzr-txt)}
+/* Resumo do Rush (renderizado pela lógica em #rush-resultado) */
+#view-desafios.pz-on #rush-resultado{
+  order:-1;margin:0 0 14px;padding:18px 20px;background:var(--pzr-2);color:var(--pz-claro);border:0;border-radius:var(--radius);
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 18px;
+}
+#view-desafios.pz-on #rush-resultado[hidden]{display:none}
+#view-desafios.pz-on #rush-resultado h4{grid-column:1/-1;font:600 1.5rem var(--serif);margin:0 0 4px}
+#view-desafios.pz-on #rush-resultado p{margin:0;font-size:.9rem}
+#view-desafios.pz-on #rush-resultado p b{display:block;font:700 2rem/1.1 var(--serif);color:var(--pzr-ambar)}
+#view-desafios.pz-on #rush-resultado .novo{grid-column:1/-1;color:var(--pzr-luz)}
+
+@media(max-width:600px){
+  .pz-modos{gap:8px}
+  .pz-card{flex-direction:column;gap:8px;padding:12px;min-height:0;border-left-width:2px;border-top-width:6px}
+  .pz-card-ic{width:36px;height:36px}
+  .pz-card-ic svg{width:20px;height:20px}
+  .pz-card-t{font-size:1.15rem}
+  .pz-card-d{font-size:.8rem}
+  .pz-stats{margin-left:0}
+  .pz-res-grade{grid-template-columns:repeat(3,1fr);gap:6px}
+  .pz-res-c b{font-size:1.7rem}
+}
+@media(prefers-reduced-motion:reduce){
+  .pz-tempo-barra i{transition:none!important}
+  .pz-tempo-barra.pisca i{animation:none!important;background:#fff}
+  #view-desafios #desafio-normal:not([hidden]),#view-desafios #rush-painel:not([hidden]){animation:none!important}
+}

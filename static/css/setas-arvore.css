@@ -8,7 +8,7 @@
   --seta-borda:rgba(30,42,47,.55);
 }
 body.dark .tb-arrows{--seta-borda:rgba(10,10,14,.7)}
-.tb-arrow{opacity:.78;animation:ta-in .15s ease-out}
+.tb-arrow{opacity:.75;animation:ta-in .15s ease-out}
 .tb-arrow.on{opacity:.95}
 .tb-arrow polyline{fill:none;stroke-linecap:butt;stroke-linejoin:miter}
 .tb-arrow .ta-cor polyline{stroke:currentColor;stroke-width:var(--w)}

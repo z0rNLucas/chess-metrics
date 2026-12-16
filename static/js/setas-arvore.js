@@ -97,7 +97,9 @@
     if (!bd) return;
     const reg = registro(api);
     let svg = bd.querySelector(":scope > .tb-arrows");
-    const itens = setasLigadas() ? reg.lista.filter(setaValida) : [];
+    /* Aba Board: só a melhor seta (rank 1), mesmo que cheguem mais. */
+    const soMelhor = api.el.id === "free-board";
+    const itens = setasLigadas() ? reg.lista.filter(s => setaValida(s) && (!soMelhor || rankDe(s) === 1)) : [];
     /* Desligado ou sem setas: a camada sai do DOM. */
     if (!itens.length) { if (svg) svg.remove(); return; }
     if (!svg) {
@@ -114,7 +116,7 @@
       const grupo = criarSvg("g", {"class": "tb-arrow" + (reg.destaque === rank ? " on" : ""), "data-rank": String(rank)});
       grupo.style.setProperty("--w", LARGURA[rank] + "px");
       grupo.style.color = CORES[rank];
-      if (s.cor) grupo.style.color = String(s.cor);
+      if (s.cor && !soMelhor) grupo.style.color = String(s.cor);
       const borda = criarSvg("g", {"class": "ta-borda"});
       borda.append(criarSvg("polyline", {points: g.borda}), criarSvg("polygon", {points: g.ponta}));
       const cor = criarSvg("g", {"class": "ta-cor"});
@@ -161,7 +163,8 @@
     const idTop = idLivre("top3-lances", tipo);
 
     const rotulo = criar("label", "setas-tg");
-    rotulo.title = "Show the engine’s top 3 moves as arrows";
+    const soMelhor = tipo === "board";
+    rotulo.title = soMelhor ? "Show the engine’s best move as an arrow" : "Show the engine’s top 3 moves as arrows";
     const tg = criar("input", "toggle-setas");
     tg.type = "checkbox";
     tg.id = idTg;
@@ -171,9 +174,9 @@
     topo.insertBefore(rotulo, topo.firstChild);
 
     const box = criar("section", "top3-box");
-    box.setAttribute("aria-label", "Top 3 moves");
+    box.setAttribute("aria-label", soMelhor ? "Best move" : "Top 3 moves");
     box.hidden = true;
-    const h = criar("h3", "", "Top 3 moves ");
+    const h = criar("h3", "", soMelhor ? "Best move " : "Top 3 moves ");
     h.appendChild(criar("small", "", "engine"));
     const lista = criar("div", "top3-lances");
     lista.id = idTop;
@@ -276,7 +279,16 @@
     /* SF_PROFUNDIDADE é um `let` global do script principal (não fica em window). */
     const sel = ctx.container.querySelector(".sel-prof");
     const alvo = (typeof SF_PROFUNDIDADE === "number" ? SF_PROFUNDIDADE : 0) || Number(sel && sel.value) || 0;
-    return alvo > 0 && e.depth >= alvo;
+    if (!(alvo > 0 && e.depth >= alvo)) return false;
+    /* Linhas de uma busca anterior (lance jogado com o motor ocupado) podem chegar
+       com profundidade alta e PV da posição velha. Só conta como pronta se o 1º
+       lance da linha principal for legal aqui; senão a busca nova ainda vai rodar. */
+    const l1 = e.linhas && e.linhas[1];
+    const uci = l1 && l1.pv && l1.pv[0];
+    if (!uci || !e.jogo || typeof e.jogo.moves !== "function") return true;
+    try {
+      return e.jogo.moves({verbose: true}).some(m => m.from === uci.slice(0, 2) && m.to === uci.slice(2, 4));
+    } catch (_e) { return true; }
   }
 
   function atualizarTop3(ctx) {
@@ -303,13 +315,37 @@
         if (id !== ctx.req) return;
       }
       let res = null;
+      /* O Board mostra só a melhor seta, mas o motor é compartilhado com o painel
+         de análise: pedir 1 linha deixaria o MultiPV em 1 se o usuário jogar antes
+         do fim da busca, e o painel cairia para 1 linha. Pede 3 e mostra 1. */
+      const quantos = ctx.tipo === "board" ? 1 : 3;
       try { res = await window.cmTopLances(fen, 3); } catch (_e) { res = null; }
       if (id !== ctx.req) return;
-      const itens = normalizar(res);
+      const itens = normalizar(res).slice(0, quantos);
       if (!itens.length) { mensagem(ctx, "No suggestions for this position."); return; }
       pintarLinhas(ctx, itens, fen);
       pintar(api, itens.map((m, i) => ({de: m.de, para: m.para, cor: CORES[i + 1], rank: i + 1})));
+      retomarAnalise(ctx);
     }, 160);
+  }
+
+  /* Motor compartilhado: se a busca das setas interrompeu a análise do painel, ele
+     fica com linhas velhas ou incompletas. Pede a análise de novo pelo mesmo
+     caminho do seletor de profundidade (change em .sel-prof → pedirAnalise). */
+  function retomarAnalise(ctx) {
+    const e = ctx.api.estado;
+    const sel = ctx.container.querySelector(".sel-prof");
+    if (!e || !sel || !ctx.container.querySelector(".tb-eng")) return;
+    if (e.estadoAnalise === "erro" || e.estadoAnalise === "fim" || !e.jogo) return;
+    let legais = [];
+    try { legais = e.jogo.moves({verbose: true}); } catch (_e) { return; }
+    const legal = uci => !!uci && legais.some(m => m.from === uci.slice(0, 2) && m.to === uci.slice(2, 4));
+    let alvo = 3;
+    try { if (typeof engCfg === "object" && engCfg && Number(engCfg.linhas)) alvo = Number(engCfg.linhas); } catch (_e) { /* padrão 3 */ }
+    alvo = Math.max(1, Math.min(alvo, legais.length));
+    const linhas = Object.values(e.linhas || {});
+    const ok = linhas.length >= alvo && linhas.every(l => legal(l && l.pv && l.pv[0]));
+    if (!ok) sel.dispatchEvent(new Event("change", {bubbles: true}));
   }
 
   function sincronizarTodos() {

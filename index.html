@@ -1412,6 +1412,9 @@ body.dark .evalbar i{background:#E8E0D0}
 body.dark ::selection{background:rgba(224,102,75,.35);color:var(--ink)}
 </style>
 <link rel="stylesheet" href="/static/css/setas-arvore.css">
+<link rel="stylesheet" href="/static/css/aparencia.css">
+<link rel="stylesheet" href="/static/css/puzzles-modos.css">
+<script src="/static/js/aparencia.js"></script>
 </head>
 <body>
 <script>try{if(localStorage.getItem("chess_theme")==="dark")document.body.classList.add("dark")}catch(e){}</script>
@@ -1502,6 +1505,7 @@ body.dark ::selection{background:rgba(224,102,75,.35);color:var(--ink)}
     <footer class="landing-footer">
       <span>Data via <a href="https://www.chess.com/news/view/published-data-api" target="_blank" rel="noopener">chess.com public API</a></span>
       <span>Personal open-source project &middot; runs on your computer, no login</span>
+      <span>Chess pieces: cburnett by Colin M.L. Burnett (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>); other sets credited in Board &rsaquo; Appearance</span>
     </footer>
   </div>
 </section>
@@ -2019,7 +2023,7 @@ body.dark ::selection{background:rgba(224,102,75,.35);color:var(--ink)}
         if (p && o.pieces !== false && /^[prnbqkPRNBQK]$/.test(p)) {
           var img = document.createElement("img");
           var cor = p === p.toUpperCase() ? "w" : "b";
-          img.src = "/static/img/pieces/" + cor + p.toUpperCase() + ".svg";
+          img.src = (window.chessPecaBase || "/static/img/pieces/") + cor + p.toUpperCase() + ".svg";
           img.alt = "";
           img.draggable = false;
           sq.appendChild(img);
@@ -2823,7 +2827,7 @@ function pecaImg(ch) {
   if (!arq) return "";
   /* eager + decoding sync: com "lazy" a imagem recriada a cada lance podia ficar um
      quadro sem pintar (naturalWidth 0), dando a impressão de que a peça sumiu. */
-  return `<img class="pc" src="/static/img/pieces/${arq}.svg" alt="${escapeHtml(PIECE_NOMES[ch])}" draggable="false" loading="eager" decoding="sync">`;
+  return `<img class="pc" src="${window.chessPecaBase || "/static/img/pieces/"}${arq}.svg" alt="${escapeHtml(PIECE_NOMES[ch])}" draggable="false" loading="eager" decoding="sync">`;
 }
 
 /* Coordenadas estilo chess.com: números na coluna "a", letras na fileira 1. */
@@ -3569,25 +3573,29 @@ async function motorAnalisar(fen, aoReceber) {
 
 /* ===================== Componente de tabuleiro reutilizável ===================== */
 const PECAS_SAN = {q: "Queen", r: "Rook", b: "Bishop", n: "Knight"};
+/* Vigia da análise do tabuleiro: prazo sem nenhuma resposta do motor antes de
+   refazer o pedido, e quantas vezes refazer antes de desistir. */
+const TB_VIGIA_MS = 9000;
+const TB_VIGIA_TENTATIVAS = 2;
+/* Tabuleiros que mostram só a seta do melhor lance (ids dos containers). */
+const TB_SETA_TOP1 = ["free-board"];
 const movimentoReduzido = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/* ---- Sons do tabuleiro: arquivos reais do Lichess (lila), servidos por CDN ----
-   Set usado: public/sound/sfx — autor Enigmahack, licença AGPLv3+ (tabela de
-   exceções LIVRES do COPYING.md do lila). O set "standard" NÃO é usado: o mesmo
-   COPYING lista "The other sounds in public/sound" em "Exceptions (non-free)",
-   sem licença livre declarada. Nenhum arquivo é baixado para o projeto.
-   Eventos → arquivo: lance→Move, captura→Capture, xeque→Check, mate→Victory,
-   ilegal→Berserk, certo→GenericNotify, erro→Defeat, tique→LowTime.
-   Obs.: sfx/Error.mp3 (e o de todos os sets livres) é só um link simbólico para
-   standard/Error.mp3, que é não-livre; por isso o lance ilegal usa Berserk, que é
-   um arquivo real do próprio set sfx. */
-/* CDN: jsDelivr serve o mesmo repositório com Content-Type de áudio correto.
-   O raw.githubusercontent devolve alguns arquivos como text/plain + nosniff, e aí
-   o navegador bloqueia o áudio (ERR_BLOCKED_BY_ORB). */
-const SOM_BASE = "https://cdn.jsdelivr.net/gh/lichess-org/lila@master/public/sound/sfx/";
+/* ---- Sons do tabuleiro: arquivos locais em static/sounds (nada vem de CDN) ----
+   Origem de cada arquivo e licença: static/sounds/README.md.
+   Os sons de peça (move, capture, castle, promote) saíram de chess_sounds.mp4,
+   cortados e normalizados em -1 dBFS; os demais são do set livre sfx do Lichess
+   (lila, AGPLv3+). Cada nome existe em .mp3 e .ogg; somCarregar tenta mp3 e cai
+   para ogg sozinho. Nomes do contrato com o Badass em inglês; as chaves em
+   português continuam valendo para o código que já existia. */
+const SOM_BASE = "/static/sounds/";
 const SOM_ARQ = {
-  lance: "Move", captura: "Capture", xeque: "Check", mate: "Victory",
-  ilegal: "Berserk", certo: "GenericNotify", erro: "Defeat", tique: "LowTime"
+  /* contrato: tocarSom("move"|"capture"|"check"|"castle"|"promote"|"game-start"|"game-end") */
+  move: "move", capture: "capture", check: "check", castle: "castle",
+  promote: "promote", "game-start": "game-start", "game-end": "game-end",
+  /* nomes antigos, mesmos arquivos */
+  lance: "move", captura: "capture", xeque: "check", mate: "game-end",
+  ilegal: "illegal", certo: "correct", erro: "wrong", tique: "tick"
 };
 const SOM_VOL = 0.6;
 const som = {ligado: true, carregado: false, liberado: false, audios: {}, formato: {}, toques: 0, avisou: false};
@@ -3605,13 +3613,13 @@ function somCarregar() {
   som.carregado = true;
   let mp3 = true;
   try { mp3 = !!new Audio().canPlayType("audio/mpeg"); } catch (_e) { mp3 = false; }
-  Object.keys(SOM_ARQ).forEach(nome => {
-    const base = SOM_BASE + SOM_ARQ[nome];
+  /* Um Audio por arquivo: vários eventos apontam para o mesmo som. */
+  const arquivos = Object.keys(SOM_ARQ).filter((f, i, l) => l.indexOf(f) === i)
+    .map(nome => SOM_ARQ[nome]).filter((f, i, l) => l.indexOf(f) === i);
+  arquivos.forEach(nome => {
+    const base = SOM_BASE + nome;
     try {
       const a = new Audio();
-      /* Modo CORS: com require-corp um áudio de outra origem só passa em CORS
-         ou com Cross-Origin-Resource-Policy. O jsDelivr manda os dois. */
-      a.crossOrigin = "anonymous";
       a.preload = "auto";
       a.volume = SOM_VOL;
       som.formato[nome] = mp3 ? "mp3" : "ogg";
@@ -3633,7 +3641,7 @@ function somLiberar() {
   if (som.liberado) return;
   som.liberado = true;
   somCarregar();
-  const a = som.audios.lance;
+  const a = som.audios[SOM_ARQ.move];
   if (!a) return;
   try {
     const c = a.cloneNode(true);
@@ -3647,7 +3655,7 @@ function somLiberar() {
 function tocarSom(nome) {
   if (!som.ligado) return;
   somCarregar();
-  const a = som.audios[nome];
+  const a = som.audios[SOM_ARQ[nome] || nome];
   if (!a) return;
   try {
     /* Clone por toque: duas capturas seguidas tocam as duas, sem cortar. */
@@ -3714,9 +3722,13 @@ async function criarTabuleiro(container, opcoes) {
      tabuleiro; navegação por teclado, setas e a API continuam funcionando.
      Pode ser ligado e desligado depois com api.setSomenteLeitura(). */
   let soLeitura = o.somenteLeitura === true;
+  /* linhasFen: posição a que as linhas de análise na tela pertencem. Enquanto o
+     motor recalcula a posição nova, o resultado anterior continua visível (ver
+     pedirAnalise) e é por isso que a FEN dele precisa viajar junto. */
   const st = {base: o.fen || null, sans: [], idx: 0, pov: o.pov === "b" ? "b" : "w",
-    sel: null, ultimo: null, jogo: null, drag: null, linhas: {}, depth: 0, estadoAnalise: "", pintando: 0,
-    anim: 0, animando: false, transito: null};
+    sel: null, ultimo: null, jogo: null, drag: null, linhas: {}, linhasFen: "", depth: 0,
+    estadoAnalise: "", calculando: false, pedido: 0, pedindoFen: "", vigia: 0,
+    statusAvisado: "", pintando: 0, anim: 0, animando: false, transito: null};
   const novoJogo = () => (st.base ? new Chess(st.base) : new Chess());
   st.jogo = novoJogo();
 
@@ -3936,7 +3948,8 @@ async function criarTabuleiro(container, opcoes) {
         if (el.dataset.pc !== letra) {
           el.dataset.pc = letra;
           if (letra) {
-            img.src = "/static/img/pieces/" + PIECE_FILES[letra] + ".svg";
+            /* Set escolhido no painel Appearance (static/js/aparencia.js, chess_board_config). */
+            img.src = (window.chessPecaBase || "/static/img/pieces/") + PIECE_FILES[letra] + ".svg";
             img.alt = PIECE_NOMES[letra];
           }
           img.classList.toggle("off", !letra);
@@ -4090,9 +4103,18 @@ async function criarTabuleiro(container, opcoes) {
     setTimeout(sair, grande ? 3000 : 1500);
   }
 
+  /* Flags da chess.js: k/q roque, p promoção, c/e captura. */
+  function somDoLance(mv) {
+    if (!mv) return "move";
+    const f = String(mv.flags || "");
+    if (f.indexOf("k") >= 0 || f.indexOf("q") >= 0) return "castle";
+    if (f.indexOf("p") >= 0) return "promote";
+    return mv.captured ? "capture" : "move";
+  }
+
   function sinalizar(mv, mudo) {
     const g = st.jogo;
-    if (!mudo) tocarSom(mv && mv.captured ? "captura" : "lance");
+    if (!mudo) tocarSom(somDoLance(mv));
     if (g.isCheckmate()) {
       avisoTabuleiro("CHECKMATE", true);
       if (!mudo) setTimeout(() => tocarSom("mate"), 140);
@@ -4138,8 +4160,11 @@ async function criarTabuleiro(container, opcoes) {
     elLances.innerHTML = out;
   }
 
-  function textoAvaliacao(info) {
-    const brancas = st.jogo.turn() === "w";
+  /* `fen` é a posição a que o `info` pertence: enquanto o motor recalcula, o
+     painel ainda mostra as linhas da posição anterior, e o sinal da avaliação
+     tem de seguir o lado que jogava lá, não o lado da posição atual. */
+  function textoAvaliacao(info, fen) {
+    const brancas = fen ? String(fen).split(" ")[1] !== "b" : st.jogo.turn() === "w";
     if (info.tipo === "mate") {
       const n = brancas ? info.valor : -info.valor;
       return {txt: (n >= 0 ? "M" : "-M") + Math.abs(n), pct: n >= 0 ? 100 : 0};
@@ -4149,9 +4174,30 @@ async function criarTabuleiro(container, opcoes) {
     return {txt: (cp >= 0 ? "+" : "") + (cp / 100).toFixed(1), pct};
   }
 
+  /* Estado da análise em uma palavra, para a camada visual: "calculando",
+     "pronto" ou "erro" (contrato setStatusAnalise). */
+  function statusAnalise() {
+    if (st.estadoAnalise === "erro") return "erro";
+    if (st.calculando) return "calculando";
+    return "pronto";
+  }
+
+  function avisarStatus() {
+    const estado = statusAnalise();
+    if (estado === st.statusAvisado) return;
+    st.statusAvisado = estado;
+    if (typeof window.setStatusAnalise === "function") {
+      try { window.setStatusAnalise(estado, api); } catch (_e) { /* camada visual opcional */ }
+    }
+    container.dispatchEvent(new CustomEvent("tb:analise", {
+      bubbles: true, detail: {api, estado, fen: st.jogo.fen(), depth: st.depth}
+    }));
+  }
+
   function pintarAnalise() {
     if (!comAnalise) return;
     pintarMotor();
+    avisarStatus();
     if (st.estadoAnalise === "erro") {
       if (elEng) elEng.innerHTML = '<span class="tb-aviso">Analysis unavailable. Check your connection.</span>';
       if (elVal) elVal.textContent = "–";
@@ -4160,22 +4206,26 @@ async function criarTabuleiro(container, opcoes) {
     }
     const principal = st.linhas[1];
     if (!principal) {
+      /* Só na primeira análise: depois disso o resultado anterior fica na tela
+         enquanto o novo não chega, em vez de o painel esvaziar e voltar. */
       if (elEng) elEng.innerHTML = '<span class="mv-no">Calculating&hellip;</span>';
       if (elVal) elVal.textContent = "…";
       if (elDepth) elDepth.textContent = "";
       return;
     }
-    const av = textoAvaliacao(principal);
+    const fen = st.linhasFen || st.jogo.fen();
+    const av = textoAvaliacao(principal, fen);
     if (elBarra) elBarra.style.height = av.pct + "%";
     if (elVal) elVal.textContent = av.txt;
-    if (elDepth) elDepth.textContent = "depth " + st.depth;
-    const fen = st.jogo.fen();
+    if (elDepth) elDepth.textContent = "depth " + st.depth + (st.calculando ? " · updating…" : "");
     const itens = [1, 2, 3].map(k => st.linhas[k]).filter(Boolean);
     elEng.innerHTML = itens.map(info => {
       const sans = pvParaSan(Chess, fen, info.pv, 4);
       if (!sans.length) return "";
-      const ev = textoAvaliacao(info);
-      return `<button type="button" class="eng-line" data-uci="${escapeHtml(info.pv[0])}" aria-label="Play ${escapeHtml(sans[0])}">
+      const ev = textoAvaliacao(info, fen);
+      /* Linha de uma posição anterior ainda na tela: mostra, mas não joga. */
+      const velho = fen !== st.jogo.fen() ? ' data-velho="1"' : "";
+      return `<button type="button" class="eng-line" data-uci="${escapeHtml(info.pv[0])}"${velho} aria-label="Play ${escapeHtml(sans[0])}">
         <span class="el-san">${escapeHtml(sans[0])}</span>
         <span class="el-ev">${escapeHtml(ev.txt)}</span>
         <span class="el-pv">${escapeHtml(sans.join(" "))}</span>
@@ -4189,18 +4239,65 @@ async function criarTabuleiro(container, opcoes) {
     elMotor.textContent = motor.rotulo || "loading engine…";
   }
 
-  function pedirAnalise() {
+  /* As linhas antigas só saem quando a primeira resposta da posição nova chega:
+     nada some da tela no meio do caminho. O vigia cobre o caso de outra análise
+     tomar o motor (a aba Review e o cmTopLances usam o mesmo Worker): sem
+     resposta no prazo, o pedido é refeito em vez de ficar preso em
+     "Calculating…". */
+  function pedirAnalise(tentativa) {
     if (!comAnalise) return;
-    st.linhas = {}; st.depth = 0; st.estadoAnalise = "buscando";
+    const fen = st.jogo.fen();
+    const tent = tentativa || 0;
+    st.pedindoFen = fen;
+    st.calculando = true;
+    if (st.estadoAnalise === "erro" || st.estadoAnalise === "fim") st.estadoAnalise = "";
+    clearTimeout(st.vigia);
     pintarAnalise();
     pintarMotor();
     motor.aoTrocar = () => pintarMotor();
-    const fen = st.jogo.fen();
-    if (st.jogo.isGameOver()) { st.estadoAnalise = "fim"; if (elEng) elEng.innerHTML = '<span class="mv-no">Game over.</span>'; return; }
+    if (st.jogo.isGameOver()) {
+      st.calculando = false;
+      st.estadoAnalise = "fim";
+      st.linhas = {}; st.linhasFen = fen; st.depth = 0;
+      if (elEng) elEng.innerHTML = '<span class="mv-no">Game over.</span>';
+      if (elVal) elVal.textContent = "–";
+      if (elDepth) elDepth.textContent = "";
+      avisarStatus();
+      return;
+    }
+    const idPedido = ++st.pedido;
+    let primeira = true;
+    const rearmar = () => {
+      clearTimeout(st.vigia);
+      st.vigia = setTimeout(() => {
+        if (idPedido !== st.pedido || st.pedindoFen !== fen) return;
+        if (tent >= TB_VIGIA_TENTATIVAS) {
+          st.calculando = false;
+          if (!st.linhas[1]) st.estadoAnalise = "erro";
+          pintarAnalise();
+          return;
+        }
+        pedirAnalise(tent + 1);
+      }, TB_VIGIA_MS);
+    };
+    rearmar();
     motorAnalisar(fen, info => {
-      if (info.erro) { st.estadoAnalise = "erro"; pintarAnalise(); return; }
+      if (idPedido !== st.pedido) return;
+      if (info.erro) {
+        clearTimeout(st.vigia);
+        st.calculando = false;
+        st.estadoAnalise = "erro";
+        pintarAnalise();
+        return;
+      }
+      if (primeira) { primeira = false; st.linhas = {}; st.depth = 0; st.linhasFen = fen; }
       st.linhas[info.multipv] = info;
       st.depth = Math.max(st.depth, info.depth);
+      /* Alimenta o reaproveitamento do cmTopLances: a camada de setas usa este
+         resultado em vez de abrir uma segunda busca no mesmo motor. */
+      cmGuardarAnaliseViva(fen, st.linhas, st.depth);
+      if (st.depth >= SF_PROFUNDIDADE) { st.calculando = false; clearTimeout(st.vigia); }
+      else rearmar();
       if (!st.pintando) {
         st.pintando = setTimeout(() => { st.pintando = 0; pintarAnalise(); }, 180);
       }
@@ -4354,6 +4451,7 @@ async function criarTabuleiro(container, opcoes) {
     if (ply) { posicionar(Number(ply.dataset.ply)); return; }
     const sug = ev.target.closest(".eng-line[data-uci]");
     if (sug) {
+      if (sug.dataset.velho === "1") return;     /* sugestão da posição anterior */
       const lance = uciParaLance(sug.dataset.uci);
       if (lance) aplicar(lance.from, lance.to, lance.promotion);
       return;
@@ -4409,11 +4507,28 @@ async function criarTabuleiro(container, opcoes) {
     },
     casa(nome) { return bd.querySelector(`.sq[data-sq="${nome}"]`); },
     emXequeMate() { return st.jogo.isCheckmate(); },
-    reiniciar() { st.sans = []; posicionar(0); },
+    reiniciar() { st.sans = []; posicionar(0); tocarSom("game-start"); },
     desfazer() { if (st.idx > 0) { st.sans = st.sans.slice(0, st.idx - 1); posicionar(st.sans.length); } },
     setPov(cor) { st.pov = cor === "b" ? "b" : "w"; desenhar(); if (window.chessSetas) window.chessSetas.reorientar(api); },
-    /* Setas do melhor lance: [{de, para, cor, rank}] (desenho em static/js/setas-arvore.js). */
-    setSetas(lista) { return window.chessSetas ? window.chessSetas.pintar(api, lista) : false; },
+    /* Setas do melhor lance: [{de, para, cor, rank}] (desenho em static/js/setas-arvore.js).
+       Na aba Board fica só a seta de rank 1; o painel de linhas continua com 3. */
+    setSetas(lista) {
+      const soTop1 = TB_SETA_TOP1.indexOf(container.id) >= 0;
+      const alvo = soTop1
+        ? (lista || []).filter(s => s && Number(s.rank) === 1).slice(0, 1)
+        : lista;
+      return window.chessSetas ? window.chessSetas.pintar(api, alvo) : false;
+    },
+    /* Linhas da análise deste tabuleiro, já prontas, no formato do cmTopLances.
+       Serve para a camada de setas não abrir uma segunda busca no mesmo motor. */
+    topLances(n) {
+      const quantas = Math.max(1, Math.min(3, Math.round(Number(n) || 3)));
+      const fen = st.linhasFen;
+      if (!fen || fen !== st.jogo.fen()) return [];
+      return cmMontarTop(fen, st.linhas, quantas);
+    },
+    statusAnalise,
+    pedirAnalise: () => pedirAnalise(),
     pov() { return st.pov; },
     /* Liga/desliga o modo leitura sem recriar o tabuleiro (usado pela variante). */
     setSomenteLeitura(flag) {
@@ -4491,8 +4606,15 @@ async function iniciarEstudo(nomeVariante, nomeFamilia) {
   if (!host) return;
   estudo.linhas = linhasDe(nomeVariante, nomeFamilia);
   renderLinhasEstudo();
+  const sans = estudo.linhas.length ? lancesDaLinha(estudo.linhas[0]) : [];
+  /* Tabuleiro já na tela: só troca a linha carregada, sem recriar o DOM. */
+  if (estudo.tb && estudo.tb.el === host && host.querySelector(".tb")) {
+    estudo.tb.carregarLinha(sans);
+    carregarExplorer();
+    return;
+  }
   estudo.tb = await criarTabuleiro(host, {
-    sans: estudo.linhas.length ? lancesDaLinha(estudo.linhas[0]) : [],
+    sans: sans,
     extras: true,
     aoMudar: tb => { estudo.tb = tb; carregarExplorer(); }
   });
@@ -4516,6 +4638,12 @@ function openStudy(familyName, variant) {
   const sp = $("#study-panel");
   const jaVisivel = !sp.hidden;
   sp.hidden = false;
+  /* Tremor na Openings: o painel inteiro é remontado a cada variante e isso
+     recriava o tabuleiro do zero. Soltamos o host vivo antes do innerHTML e o
+     recolocamos depois, então o tabuleiro atravessa a troca sem piscar. */
+  const hostAntigo = $("#study-board-host");
+  const hostVivo = estudo.tb && hostAntigo && hostAntigo.querySelector(".tb") ? hostAntigo : null;
+  if (hostVivo) hostVivo.remove();
   if (jaVisivel) animarPainel(sp);
   const s = variant.study || {};
   /* Sem linha principal cadastrada não há posição de partida confiável para a variante. */
@@ -4547,6 +4675,10 @@ function openStudy(familyName, variant) {
       ${s.wikipedia ? `<a class="fam-card" href="${escapeHtml(s.wikipedia)}" target="_blank" rel="noopener" style="text-decoration:none"><span class="ttl">📖 Wikipedia</span><span class="meta">History and theoretical context</span></a>` : ''}
     </div>`;
   if (temLinha) {
+    if (hostVivo) {
+      const novoHost = $("#study-board-host");
+      if (novoHost) novoHost.replaceWith(hostVivo);
+    }
     ligarEstudo();
     iniciarEstudo(variant.name, familyName);
   }
@@ -4892,8 +5024,69 @@ if (povToggle) {
    solução é jogado automaticamente e quem resolve joga os lances ímpares. */
 /* lista: estado dos puzzles desta sessão (não persiste). pos = puzzle em andamento,
    vendo = puzzle mostrado no tabuleiro (pode ser um anterior). */
+/* Regras do modo normal: sem tempo e com 3 vidas. Cada puzzle custa no máximo
+   uma vida (erra, tenta de novo, mas a vida já foi); na terceira a sessão acaba.
+   `vistos` guarda os ids desta sessão para não repetir puzzle. */
+const PZ_VIDAS = 3;
+const PZ_TENTATIVAS_UNICO = 4;      /* buscas extras até achar um puzzle inédito */
 const desafio = {tb: null, puz: null, feitos: 0, atual: 0, tentados: 0, contado: false, ocupado: false, req: 0,
-  lista: [], pos: -1, vendo: -1, somenteVer: false};
+  lista: [], pos: -1, vendo: -1, somenteVer: false,
+  vidas: PZ_VIDAS, erros: 0, fim: false, vistos: new Set()};
+
+/* Contrato com a camada visual: {vidas, acertos, erros, tempoRestante, fim}.
+   No modo normal não há tempo, então tempoRestante vem null. */
+function desafioEstado() {
+  return {vidas: desafio.vidas, acertos: desafio.feitos, erros: desafio.erros,
+    tempoRestante: null, fim: desafio.fim};
+}
+
+/* Empurra o estado para a camada visual (static/js/puzzles-modos.js): chamada
+   direta quando ela já está na página e evento para quem ouvir depois. */
+function puzzleAvisar(modo) {
+  const quem = modo === "rush" ? "rush" : "normal";
+  const estado = quem === "rush" ? rushEstado() : desafioEstado();
+  try {
+    const vis = window.chessPuzzleVisual;
+    if (vis && typeof vis.resultado === "function") vis.resultado(quem, estado);
+    document.dispatchEvent(new CustomEvent("puzzle:resultado",
+      {detail: Object.assign({modo: quem}, estado)}));
+  } catch (_e) { /* camada visual é opcional */ }
+  return estado;
+}
+
+function desafioVidasTexto() {
+  const vivas = Math.max(0, desafio.vidas);
+  return "❤".repeat(vivas) + "🖤".repeat(Math.max(0, PZ_VIDAS - vivas));
+}
+
+/* Fim de sessão por falta de vidas: trava o tabuleiro e mostra o resumo. */
+function desafioEncerrar() {
+  desafio.fim = true;
+  desafio.ocupado = true;
+  desafio.req += 1;
+  const dica = $("#desafio-dica");
+  if (dica) dica.disabled = true;
+  if (desafio.tb) desafio.tb.setSomenteLeitura(true);
+  desafioPlacar();
+  desafioMsg(`<b>Session over · no lives left.</b> Solved: <b>${desafio.feitos}</b> of ${desafio.tentados} tried.`
+    + " Click <b>Next puzzle</b> to start again.", "errado");
+}
+
+/* Zera a sessão (vidas, placar e lista) quando o usuário recomeça depois do fim. */
+function desafioReiniciarSessao() {
+  desafio.vidas = PZ_VIDAS;
+  desafio.erros = 0;
+  desafio.fim = false;
+  desafio.feitos = 0;
+  desafio.tentados = 0;
+  desafio.lista = [];
+  desafio.pos = -1;
+  desafio.vendo = -1;
+  desafio.vistos = new Set();
+  desafio.somenteVer = false;
+  desafioPintarLista();
+  desafioPlacar();
+}
 
 function desafioItem() { return desafio.lista[desafio.vendo] || null; }
 
@@ -4926,8 +5119,11 @@ function desafioMsg(texto, classe) {
 }
 
 function desafioPlacar() {
+  puzzleAvisar("normal");
   const el = $("#desafio-placar");
-  if (el) el.textContent = `${desafio.feitos} solved of ${desafio.tentados} tried`;
+  if (!el) return;
+  el.textContent = `${desafio.feitos} solved of ${desafio.tentados} tried · ${desafioVidasTexto()}`;
+  el.setAttribute("aria-label", `${desafio.feitos} solved of ${desafio.tentados} tried, ${Math.max(0, desafio.vidas)} lives left`);
 }
 
 function desafioLimparMarcas() {
@@ -4944,7 +5140,7 @@ function desafioMarcar(casa, classe) {
 
 /* Validação do lance do jogador contra a solução oficial (UCI). */
 function desafioConferir(api) {
-  if (desafio.ocupado || desafio.somenteVer || !desafio.puz) return;
+  if (desafio.ocupado || desafio.somenteVer || desafio.fim || !desafio.puz) return;
   const sol = desafio.puz.lances;
   const ucis = api.ucis();
   if (ucis.length !== desafio.atual + 1) return;     /* navegação, não lance novo */
@@ -4958,8 +5154,22 @@ function desafioConferir(api) {
     desafioLimparMarcas();
     desafioMarcar(jogado.slice(2, 4), "errado");
     const itErr = desafioItem();
+    /* Uma vida por puzzle: errar de novo no mesmo puzzle não cobra duas vezes. */
+    const primeiroErro = !itErr || itErr.estado !== "errado";
+    if (primeiroErro) {
+      desafio.erros += 1;
+      desafio.vidas = Math.max(0, desafio.vidas - 1);
+      tocarSom("erro");
+    }
     if (itErr) { itErr.estado = "errado"; desafioPintarLista(); }
-    desafioMsg("<b>Try again.</b> That move doesn’t solve the puzzle.", "errado");
+    desafioPlacar();
+    if (desafio.vidas <= 0) {
+      desafioLimparMarcas();
+      desafioEncerrar();
+      return;
+    }
+    const restam = desafio.vidas === 1 ? "1 life left" : `${desafio.vidas} lives left`;
+    desafioMsg(`<b>Try again.</b> That move doesn’t solve the puzzle · ${restam}.`, "errado");
     setTimeout(() => {
       api.desfazer();
       desafioLimparMarcas();
@@ -5005,6 +5215,8 @@ function desafioConferir(api) {
 async function desafioCarregar() {
   const host = $("#desafio-board");
   if (!host) return;
+  /* Depois do fim de sessão, "Next puzzle" começa uma sessão nova. */
+  if (desafio.fim) desafioReiniciarSessao();
   const botao = $("#desafio-novo");
   const dica = $("#desafio-dica");
   if (dica) dica.disabled = true;
@@ -5015,7 +5227,9 @@ async function desafioCarregar() {
   desafioMsg("Fetching puzzle…", "");
   let j = null;
   try {
+    /* Vários de uma vez: assim dá para pular os que já apareceram na sessão. */
     j = await api(`/api/puzzles?rating_min=${encodeURIComponent(faixa[0])}&rating_max=${encodeURIComponent(faixa[1])}`
+      + `&limit=${PZ_TENTATIVAS_UNICO}`
       + (tema ? `&theme=${encodeURIComponent(tema)}` : ""));
   } catch (e) {
     if (req !== desafio.req) return;
@@ -5027,7 +5241,9 @@ async function desafioCarregar() {
     return;
   }
   if (req !== desafio.req) return;
-  const p = (j.puzzles || [])[0];
+  const vindos = (j.puzzles || []).filter(x => x && String(x.moves || "").split(" ").filter(Boolean).length >= 2);
+  /* Primeiro inédito nesta sessão; se todos já vieram, aceita o primeiro válido. */
+  const p = vindos.find(x => !desafio.vistos.has(x.id)) || vindos[0];
   if (!p) {
     host.innerHTML = "";
     desafioMsg("No puzzles for this filter. Try another difficulty.", "");
@@ -5035,11 +5251,7 @@ async function desafioCarregar() {
     return;
   }
   const lances = String(p.moves || "").split(" ").filter(Boolean);
-  if (lances.length < 2) {
-    desafioMsg("Invalid puzzle in the database. Click Next puzzle.", "errado");
-    if (botao) botao.disabled = false;
-    return;
-  }
+  desafio.vistos.add(p.id);
   const item = {id: p.id, estado: "nao", lancesFeitos: [], fen: p.fen, moves: String(p.moves || ""),
     lances, rating: p.rating, themes: p.themes, opening: p.opening};
   desafio.lista.push(item);
@@ -5139,6 +5351,7 @@ function rushMsg(texto, classe) {
 }
 
 function rushHud() {
+  puzzleAvisar("rush");
   const t = $("#rush-tempo");
   if (t) {
     t.textContent = rushRelogio(rush.restante);
@@ -5296,6 +5509,15 @@ function rushIniciar() {
   rushHud();
   rushProximo();
 }
+
+/* Estado dos dois modos no mesmo formato, para a camada visual:
+   {vidas, acertos, erros, tempoRestante, fim}. No normal não há relógio
+   (tempoRestante null); no Rush as vidas vêm de RUSH_VIDAS menos os erros. */
+function rushEstado() {
+  return {vidas: Math.max(0, RUSH_VIDAS - rush.erros), acertos: rush.acertos, erros: rush.erros,
+    tempoRestante: Math.max(0, rush.restante), fim: !rush.ativo};
+}
+window.chessPuzzleEstado = modo => (modo === "rush" ? rushEstado() : desafioEstado());
 
 if ($("#rush-abrir")) {
   $("#rush-abrir").onclick = () => {
@@ -6276,6 +6498,8 @@ function anSomDoSan(san) {
   const s = String(san || "");
   if (s.includes("#")) return "mate";
   if (s.includes("+")) return "xeque";
+  if (s.startsWith("O-O")) return "castle";
+  if (s.includes("=")) return "promote";
   if (s.includes("x")) return "captura";
   return "lance";
 }
@@ -6869,6 +7093,35 @@ function cmTopChave(fen, n) {
   return fen + "|" + n + "|" + enAssinatura();
 }
 
+/* ---- Análise viva dos tabuleiros ----
+   Cada tabuleiro com painel de análise deposita aqui o que o motor já respondeu
+   para a posição na tela. cmTopLances lê isto primeiro: a camada de setas e o
+   top 3 passam a usar o resultado do "Analysis depth" que já está rodando, em vez
+   de abrir uma segunda busca no mesmo Worker (era isso que derrubava o painel). */
+const CM_VIVA_MS = 120000;
+const CM_VIVA_MAX = 8;
+const _cmVivas = new Map();
+
+function cmGuardarAnaliseViva(fen, linhas, depth) {
+  if (!fen || !linhas || !linhas[1]) return;
+  _cmVivas.set(fen + "|" + enAssinatura(), {linhas: Object.assign({}, linhas), depth: depth || 0, ts: Date.now()});
+  if (_cmVivas.size > CM_VIVA_MAX) {
+    const antiga = _cmVivas.keys().next().value;
+    if (antiga !== undefined) _cmVivas.delete(antiga);
+  }
+}
+
+/* Resultado já calculado para esta posição, com linhas suficientes, ou null. */
+function cmAnaliseViva(fen, linhas) {
+  const v = _cmVivas.get(fen + "|" + enAssinatura());
+  if (!v || Date.now() - v.ts > CM_VIVA_MS) return null;
+  let tem = 0;
+  for (let k = 1; k <= linhas; k++) if (v.linhas[k]) tem += 1;
+  if (tem < linhas) return null;
+  const saida = cmMontarTop(fen, v.linhas, linhas);
+  return saida.length >= linhas ? saida : null;
+}
+
 function cmMontarTop(fen, achados, linhas) {
   const saida = [];
   for (let k = 1; k <= linhas; k++) {
@@ -6905,6 +7158,9 @@ function cmTopLances(fen, n) {
   const chave = cmTopChave(fen, linhas);
   const guardado = _cmTop.get(chave);
   if (guardado) return Promise.resolve(guardado);
+  /* Análise do próprio tabuleiro já pronta: aproveita e não chama o motor. */
+  const viva = cmAnaliseViva(fen, linhas);
+  if (viva) { _cmTop.set(chave, viva); return Promise.resolve(viva); }
   cmMotorChamadas += 1;
   return new Promise(resolver => {
     motorIniciar().then(w => {
@@ -7318,5 +7574,6 @@ window.dadosProntos = () => dadosCarregados;
 <script src="/static/js/content.js"></script>
 <script src="/static/js/features.js"></script>
 <script src="/static/js/setas-arvore.js"></script>
+<script src="/static/js/puzzles-modos.js"></script>
 </body>
 </html>

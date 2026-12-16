@@ -1,0 +1,105 @@
+/* Batch 5 (visual): temas do tabuleiro, painel "Appearance", filtro global na Board,
+   tremor do tabuleiro e estados do painel de análise. Tema Súmula. */
+
+/* ---------- Issue 1: nada anima nas casas, nas peças fixas nem no container ----------
+   A troca de lance só mexe em classe/src; transição aqui faria o tabuleiro "tremer".
+   A peça em trânsito (.anim-pc) e o fade da capturada (.pc.ghost) não entram. */
+.chessboard,.chessboard>.sq,.chessboard .pc:not(.ghost),.tb-board-wrap,.tb-main,.tb{
+  transition:none!important;animation:none!important;
+}
+.chessboard>.sq,.chessboard>.sq:hover,.chessboard>.sq:active,.chessboard>.sq:focus{transform:none!important}
+
+/* ---------- Issue 4: temas do tabuleiro (duas variáveis por tema) ----------
+   No body (e não no :root) porque body.dark redefine as casas: aqui a especificidade ganha. */
+html[data-board-theme="green"] body,.ap-mini[data-tema="green"]{--sq-light:#EEEED2;--sq-dark:#769656}
+html[data-board-theme="blue"] body,.ap-mini[data-tema="blue"]{--sq-light:#DEE3E6;--sq-dark:#788A94}
+html[data-board-theme="brown"] body,.ap-mini[data-tema="brown"]{--sq-light:#F0D9B5;--sq-dark:#B58863}
+html[data-board-theme="purple"] body,.ap-mini[data-tema="purple"]{--sq-light:#E4DCEF;--sq-dark:#7D6597}
+html[data-board-theme="wood"] body,.ap-mini[data-tema="wood"]{--sq-light:#E8C99B;--sq-dark:#9C6B3C}
+html[data-board-theme="marble"] body,.ap-mini[data-tema="marble"]{--sq-light:#EAE8E3;--sq-dark:#8E8A83}
+html[data-board-theme="ice"] body,.ap-mini[data-tema="ice"]{--sq-light:#EAF4FA;--sq-dark:#7FA6C0}
+html[data-board-theme="gray"] body,.ap-mini[data-tema="gray"]{--sq-light:#DCDCDC;--sq-dark:#8A8A8A}
+html[data-board-theme="bw"] body,.ap-mini[data-tema="bw"]{--sq-light:#FFFFFF;--sq-dark:#5E5E5E}
+html[data-board-theme="ocean"] body,.ap-mini[data-tema="ocean"]{--sq-light:#D3E7EC;--sq-dark:#3F7E95}
+/* Súmula é o padrão: segue o claro/escuro do app. */
+.ap-mini[data-tema="sumula"]{--sq-light:#EFE6D2;--sq-dark:#B39F7C}
+body.dark .ap-mini[data-tema="sumula"]{--sq-light:#A39477;--sq-dark:#6B5D45}
+/* Nos temas novos a borda da seta fica mais firme (contraste sobre casas escuras). */
+html[data-board-theme]:not([data-board-theme="sumula"]) .tb-arrows{--seta-borda:rgba(20,26,30,.9)}
+
+/* ---------- Issue 3: filtro global some só na aba Board ---------- */
+#global-filters.gf-oculto{display:none!important}
+
+/* ---------- Botão e painel "Appearance" ---------- */
+.ap-host{position:relative}
+.ap-btn{
+  display:inline-flex;align-items:center;gap:6px;margin-left:10px;padding:5px 11px;
+  font:600 .8rem var(--sans);letter-spacing:0;text-transform:none;vertical-align:middle;
+}
+.ap-btn svg{flex:none}
+.ap-btn.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.ap-painel{
+  position:absolute;z-index:80;top:58px;right:16px;width:min(440px,calc(100% - 32px));
+  max-height:min(70vh,640px);overflow:auto;padding:14px 16px 12px;
+  background:var(--surface-2);border:2px solid var(--ink);border-radius:var(--radius);
+  box-shadow:8px 9px 0 var(--kraft);outline:none;
+  animation:ap-in .16s var(--ease);
+}
+@keyframes ap-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.ap-topo{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.ap-titulo{font:600 1.15rem var(--serif);margin-right:auto}
+.ap-reset{padding:5px 10px;font-size:.78rem}
+.ap-fechar{width:32px;height:32px;padding:0;font-size:1.2rem;line-height:1}
+.ap-sec{margin-top:10px}
+.ap-h{margin:0 0 8px;font:600 .72rem var(--mono);text-transform:uppercase;letter-spacing:.12em;color:var(--text-2)}
+.ap-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+.ap-card{
+  display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:6px;
+  background:var(--paper);border:1.5px solid var(--line-2);border-radius:var(--radius);text-align:left;
+}
+.ap-card:hover{background:var(--kraft-2);border-color:var(--ink)}
+.ap-card[aria-pressed="true"]{border-color:var(--red);box-shadow:0 0 0 2px var(--red)}
+.ap-card[aria-pressed="true"] .ap-nome::after{content:" ✓";color:var(--gold)}
+.ap-nome{font-size:.78rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ap-mini{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:2/1;width:100%;outline:1px solid rgba(var(--ink-rgb),.35)}
+.ap-mini i{display:block;position:relative;aspect-ratio:1}
+.ap-mini i.l{background:var(--sq-light)}
+.ap-mini i.d{background:var(--sq-dark)}
+.ap-mini img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.ap-credito{margin:12px 0 0;font-size:.74rem;color:var(--text-3)}
+@media(max-width:600px){
+  .ap-btn{margin-left:0;margin-top:6px}
+  .ap-painel{
+    position:fixed;top:auto;left:0;right:0;bottom:0;width:auto;max-height:62vh;
+    border-width:2px 0 0;box-shadow:0 -6px 0 var(--kraft);
+  }
+  .ap-grade{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+}
+
+/* ---------- Issue 6: painel de análise com estado sempre visível ---------- */
+.tb-eng{min-height:150px}
+.tb-eng[data-estado="calculando"]>.mv-no{font:500 .74rem var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.eng-skel{display:flex;flex-direction:column;gap:6px}
+.eng-skel-l{
+  display:grid;grid-template-columns:62px 56px 1fr;align-items:center;gap:10px;padding:12px 14px;
+  background:var(--glass-2);border:1px solid var(--line);border-radius:var(--radius-sm);
+}
+.eng-skel-l i{display:block;height:12px;border-radius:2px;background:rgba(var(--ink-rgb),.12);position:relative;overflow:hidden}
+.eng-skel-l i.a{width:70%}
+.eng-skel-l i.b{width:80%}
+.eng-skel-l i.c{width:92%}
+.eng-skel-l+.eng-skel-l i.c{width:74%}
+.eng-skel-l+.eng-skel-l+.eng-skel-l i.c{width:58%}
+.eng-skel-l i::after{
+  content:"";position:absolute;inset:0;transform:translateX(-100%);
+  background:linear-gradient(90deg,transparent,rgba(var(--paper-rgb),.7),transparent);
+  animation:eng-brilho 1.2s ease-in-out infinite;
+}
+@keyframes eng-brilho{to{transform:translateX(100%)}}
+.tb-eng[data-estado="erro"]{flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 14px;border:1.5px dashed var(--red);border-radius:var(--radius-sm)}
+.tb-eng[data-estado="erro"] .tb-aviso{flex:1 1 180px;color:var(--text-2)}
+.eng-retry{padding:6px 12px;font-size:.82rem}
+
+@media(prefers-reduced-motion:reduce){
+  .ap-painel,.eng-skel-l i::after{animation:none!important}
+}
