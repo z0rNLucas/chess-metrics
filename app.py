@@ -12,6 +12,13 @@ import requests
 from flask import Flask, jsonify, redirect, request, send_from_directory
 from werkzeug.exceptions import HTTPException
 
+try:
+    # python-chess é opcional: sem ele a árvore de aberturas vem sem FEN e o
+    # botão Train fica desativado no front, em vez de o endpoint falhar.
+    import chess
+except ImportError:
+    chess = None
+
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB = os.environ.get("CHESS_DB", os.path.join(BASE, "chess.db"))
 # Base de puzzles do Lichess (CC0), gerada por scripts/importar_puzzles.py.
@@ -81,6 +88,92 @@ VARIANT_TO_FAMILY = {
 
 def get_family(opening_name_str):
     return VARIANT_TO_FAMILY.get(opening_name_str, opening_name_str)
+
+
+# Linha principal de cada variante, em SAN. É a mesma tabela que o front usa em
+# MAIN_LINES (primeira linha de cada variante); serve de "livro" para a árvore de
+# aberturas e para o FEN do botão Train. O banco guarda só o nome da abertura de
+# cada partida, não os lances, então a árvore sai daqui e as contagens (n, wr)
+# vêm das partidas de cada variante que passa pelo nó.
+OPENING_LINES = {
+    "Advance French Defense": "e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 Bd3 cxd4 cxd4 Bd7 O-O",
+    "Alapin Sicilian Defense": "e4 c5 c3 d5 exd5 Qxd5 d4 Nf6 Nf3 e6 Be2 Nc6 O-O cxd4 cxd4 Be7",
+    "Alekhine Defense": "e4 Nf6 e5 Nd5 d4 d6 Nf3 g6 Bc4 Nb6 Bb3 Bg7 Qe2 O-O",
+    "Anderssen Opening": "a3 e5 c4 Nf6 Nc3 d5 cxd5 Nxd5 e3 Nxc3",
+    "Benoni Defense": "d4 Nf6 c4 c5 d5 e6 Nc3 exd5 cxd5 d6 e4 g6 Nf3 Bg7 Be2 O-O",
+    "Berlin Defense": "e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Nxe4 d4 Nd6 Bxc6 dxc6 dxe5 Nf5 Qxd8+ Kxd8",
+    "Bird Opening": "f4 d5 Nf3 Nf6 e3 g6 Be2 Bg7 O-O O-O d3 c5",
+    "Bishops Opening": "e4 e5 Bc4 Nf6 d3 c6 Nf3 d5 Bb3 Bd6 Nc3 dxe4",
+    "Caro Kann Defense": "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7 h5 Bh7 Bd3 Bxd3 Qxd3",
+    "Center Game": "e4 e5 d4 exd4 Qxd4 Nc6 Qe3 Nf6 Nc3 Bb4 Bd2 O-O",
+    "Clemenz Opening": "h3 d5 d4 Nf6 Bf4 e6 e3 Bd6 Bg3 O-O",
+    "Closed Sicilian Defense": "e4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 d3 d6 Be3 Rb8 Qd2 b5",
+    "Colle System": "d4 d5 Nf3 Nf6 e3 e6 Bd3 c5 c3 Nc6 Nbd2 Bd6 O-O O-O",
+    "Danish Gambit": "e4 e5 d4 exd4 c3 dxc3 Bc4 cxb2 Bxb2 d5 Bxd5 Nf6",
+    "Dutch Defense": "d4 f5 g3 Nf6 Bg2 g6 Nf3 Bg7 O-O O-O c4 d6 Nc3 Qe8",
+    "English Opening": "c4 e5 Nc3 Nf6 Nf3 Nc6 g3 d5 cxd5 Nxd5 Bg2 Nb6 O-O Be7",
+    "Englund Gambit": "d4 e5 dxe5 Nc6 Nf3 Qe7 Bf4 Qb4+ Bd2 Qxb2 Bc3 Bb4",
+    "Evans Gambit": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O Nf6",
+    "Exchange French Defense": "e4 e6 d4 d5 exd5 exd5 Nf3 Nf6 Bd3 Bd6 O-O O-O Bg5 Bg4",
+    "Four Knights Game": "e4 e5 Nf3 Nc6 Nc3 Nf6 Bb5 Bb4 O-O O-O d3 d6 Bg5 Bxc3 bxc3 Qe7",
+    "French Defense": "e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7 e5 Nfd7 Bxe7 Qxe7 f4 O-O",
+    "Giuoco Piano Game": "e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb4+ Nc3 Nxe4 O-O Bxc3 d5",
+    "Grob Opening": "g4 d5 Bg2 Bxg4 c4 c6 cxd5 cxd5 Qb3 Nc6",
+    "Grunfeld Defense": "d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Nf3 c5 Rb1 O-O",
+    "Hungarian Defense": "e4 e5 Nf3 Nc6 Bc4 Be7 d4 exd4 Nxd4 Nf6 Nc3 O-O",
+    "Indian Game": "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O Nc6 d5 Ne7",
+    "Italian Game": "e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O O-O",
+    "Kings Fianchetto Opening": "g3 d5 Bg2 e5 d3 Nf6 Nf3 Nc6 O-O Be7",
+    "Kings Gambit": "e4 e5 f4 exf4 Nf3 g5 h4 g4 Ne5 Nf6 d4 d6",
+    "Kings Gambit Accepted": "e4 e5 f4 exf4 Nf3 d5 exd5 Nf6 Bc4 Nxd5 O-O Be7",
+    "Kings Indian Attack": "Nf3 d5 g3 Nf6 Bg2 e6 O-O Be7 d3 O-O Nbd2 c5 e4 Nc6 Re1",
+    "Kings Indian Defense": "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O Nc6 d5 Ne7 Ne1 Nd7",
+    "Kings Pawn Opening": "e4 e5 Nf3 Nc6 Bc4 Bc5",
+    "London System": "d4 d5 Bf4 Nf6 e3 e6 Nf3 c5 c3 Nc6 Nbd2 Bd6 Bg3 O-O Bd3",
+    "Marshall Attack": (
+        "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 O-O c3 d5 "
+        "exd5 Nxd5 Nxe5 Nxe5 Rxe5 c6 d4 Bd6"
+    ),
+    "Mieses Opening": "d3 e5 Nf3 Nc6 g3 d5 Bg2 Nf6 O-O Be7",
+    "Modern Defense": "e4 g6 d4 Bg7 Nc3 d6 Nf3 a6 a4 Nf6 Bd3 O-O",
+    "Nimzo Indian Defense": "d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3 d5 Nf3 c5 O-O Nc6",
+    "Nimzowitsch Defense": "e4 Nc6 d4 d5 Nc3 dxe4 d5 Ne5 Qd4 Ng6",
+    "Nimzowitsch Larsen Attack": "b3 e5 Bb2 Nc6 e3 Nf6 Bb5 Bd6 Na3 O-O",
+    "Old Benoni Defense": "d4 c5 d5 e5 e4 d6 Nc3 Be7 Nf3 Bg4",
+    "Owen Defense": "e4 b6 d4 Bb7 Bd3 e6 Nf3 c5 c3 Nf6",
+    "Petrovs Defense": "e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Be7 O-O Nc6 Re1 Bg4",
+    "Philidor Defense": "e4 e5 Nf3 d6 d4 Nf6 Nc3 Nbd7 Bc4 Be7 O-O O-O Re1 c6",
+    "Pirc Defense": "e4 d6 d4 Nf6 Nc3 g6 Nf3 Bg7 Be2 O-O O-O c6",
+    "Polish Opening": "b4 e5 Bb2 Bxb4 Bxe5 Nf6 Nf3 O-O e3 d5",
+    "Ponziani Opening": "e4 e5 Nf3 Nc6 c3 Nf6 d4 Nxe4 d5 Ne7",
+    "Queens Gambit": "d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 h6 Bh4 b6",
+    "Queens Gambit Accepted": "d4 d5 c4 dxc4 Nf3 Nf6 e3 e6 Bxc4 c5 O-O a6 a4 Nc6 Qe2 cxd4 Rd1",
+    "Queens Gambit Declined": "d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 Nbd7 Rc1 c6 Bd3 dxc4 Bxc4 Nd5",
+    "Queens Pawn Opening": "d4 d5 Bf4 Nf6 e3 e6 Nf3 Bd6 Bg3 O-O Bd3 c5",
+    "Reti Opening": "Nf3 d5 c4 e6 g3 Nf6 Bg2 Be7 O-O O-O b3 c5 Bb2 Nc6",
+    "Richter Veresov Attack": "d4 d5 Nc3 Nf6 Bg5 Nbd7 Nf3 e6 e3 Be7 Bd3 O-O",
+    "Ruy Lopez Opening": "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Na5",
+    "Saragossa Opening": "c3 d5 d4 Nf6 Bf4 e6 e3 Bd6 Bg3 O-O",
+    "Scandinavian Defense": "e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6 Bc4 Bf5 Bd2 e6",
+    "Scotch Game": "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Bc5 Be3 Qf6 c3 Nge7 Bc4 O-O",
+    "Sicilian Defense": "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be6",
+    "Slav Defense": "d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 e3 e6 Bxc4 Bb4 O-O",
+    "Tarrasch Defense": "d4 d5 c4 e6 Nc3 c5 cxd5 exd5 Nf3 Nc6 g3 Nf6 Bg2 Be7 O-O O-O",
+    "Three Knights Opening": "e4 e5 Nf3 Nc6 Nc3 g6 d4 exd4 Nxd4 Bg7 Be3 Nf6",
+    "Torre Attack": "d4 Nf6 Nf3 e6 Bg5 c5 e3 Be7 Nbd2 b6 Bd3 Bb7 c3 O-O",
+    "Two Knights Defense": "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Na5 Bb5+ c6 dxc6 bxc6 Be2 h6 Nf3 e4",
+    "Van Geet Opening": "Nc3 d5 e4 d4 Nce2 e5 Ng3 Be6 Nf3 f6",
+    "Van t Kruijs Opening": "e3 e5 c4 Nf6 Nc3 d5 cxd5 Nxd5 Qc2 Nc6",
+    "Vienna Game": "e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 Nf3 Be7 d4 O-O",
+    "Winawer French Defense": "e4 e6 d4 d5 Nc3 Bb4 e5 c5 a3 Bxc3+ bxc3 Ne7 Qg4 Qc7 Qxg7 Rg8 Qxh7 cxd4",
+}
+# Famílias conhecidas: as da tabela de variantes mais as que só têm a si mesmas.
+OPENING_FAMILIES = frozenset(VARIANT_TO_FAMILY.values()) | {
+    get_family(nome) for nome in OPENING_LINES
+}
+# SAN aceito no parâmetro `path` da árvore (lance comum, roque ou promoção).
+SAN_RE = re.compile(r"^(?:O-O(?:-O)?|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?)[+#]?$")
+MAX_PATH_PLIES = 40
 USER_RE = re.compile(r"^[a-z0-9_-]{1,50}$")
 # Id de partida aceito pela página /analysis/<id>: só dígitos.
 ANALISE_ID_RE = re.compile(r"^[0-9]{1,20}$")
@@ -767,6 +860,118 @@ def api_data():
     )
 
 
+_FEN_CACHE = {}
+
+
+def fen_da_linha(sans):
+    """FEN depois dos lances em SAN. None se a linha for ilegal ou sem biblioteca."""
+    if not chess or not sans:
+        return None
+    chave = " ".join(sans)
+    if chave in _FEN_CACHE:
+        return _FEN_CACHE[chave]
+    board = chess.Board()
+    try:
+        for san in sans:
+            board.push_san(san)
+        fen = board.fen()
+    except ValueError:
+        # Linha mal cadastrada: vale como "sem FEN", não como erro da requisição.
+        fen = None
+    _FEN_CACHE[chave] = fen
+    return fen
+
+
+def linha_da_variante(nome):
+    """Lista de lances em SAN da linha principal da variante, ou None."""
+    linha = OPENING_LINES.get(nome)
+    return linha.split() if linha else None
+
+
+def variantes_da_familia(family):
+    """Nomes de variante que pertencem à família, inclusive a própria família."""
+    nomes = {k for k, v in VARIANT_TO_FAMILY.items() if v == family}
+    nomes |= {n for n in OPENING_LINES if get_family(n) == family}
+    nomes.add(family)
+    return sorted(nomes)
+
+
+def contagem_por_variante(user, nomes):
+    """{variante: {n, w, d, l}} das partidas do usuário nessas variantes."""
+    saida = defaultdict(lambda: {"n": 0, "w": 0, "d": 0, "l": 0})
+    if not nomes:
+        return saida
+    placeholders = ",".join("?" * len(nomes))
+    with db() as c:
+        rows = c.execute(
+            f"SELECT opening, result, COUNT(*) AS n FROM games "
+            f"WHERE user=? AND opening IN ({placeholders}) GROUP BY opening, result",
+            [user] + list(nomes),
+        ).fetchall()
+    for r in rows:
+        v = saida[r["opening"]]
+        v["n"] += r["n"]
+        v[{"win": "w", "draw": "d", "loss": "l"}[r["result"]]] += r["n"]
+    return saida
+
+
+@app.get("/api/opening-tree")
+def api_opening_tree():
+    """Filhos de um nó da árvore de aberturas, a partir do livro de linhas.
+
+    `path` é a sequência de lances em SAN já percorrida (separada por espaços).
+    Cada filho traz o lance, quantas partidas do usuário passam por ele, o win
+    rate e o FEN da posição. Caminho sem continuação devolve lista vazia.
+    """
+    # Sem usuário a árvore ainda vale: vem o livro de linhas com n = 0.
+    user = request.args.get("user", "").strip().lower()
+    if user and not USER_RE.match(user):
+        return jsonify(error="Usuário inválido. Use letras, números, _ ou - (máx. 50)."), 400
+    family = request.args.get("family", "").strip()
+    if not family:
+        return jsonify(error="Informe a família de abertura."), 400
+    if family not in OPENING_FAMILIES:
+        return jsonify(error="Família de abertura desconhecida."), 404
+    path = request.args.get("path", "").split()
+    if len(path) > MAX_PATH_PLIES:
+        return jsonify(error=f"Caminho longo demais (máx. {MAX_PATH_PLIES} lances)."), 400
+    if any(not SAN_RE.match(san) for san in path):
+        return jsonify(error="Caminho inválido: use lances em notação SAN."), 400
+
+    nomes = variantes_da_familia(family)
+    contagem = contagem_por_variante(user, nomes) if user else {}
+    filhos = {}
+    for nome in nomes:
+        sans = linha_da_variante(nome)
+        if not sans or len(sans) <= len(path) or sans[: len(path)] != path:
+            continue
+        san = sans[len(path)]
+        f = filhos.setdefault(san, {"n": 0, "w": 0, "d": 0, "l": 0, "variants": []})
+        c = contagem.get(nome)
+        if c:
+            f["n"] += c["n"]
+            f["w"] += c["w"]
+            f["d"] += c["d"]
+            f["l"] += c["l"]
+        f["variants"].append(nome)
+    saida = [
+        {
+            "san": san,
+            "n": f["n"],
+            "wr": pct(f["w"], f["n"]),
+            "wins": f["w"],
+            "draws": f["d"],
+            "losses": f["l"],
+            "fen": fen_da_linha(path + [san]),
+            "line": path + [san],
+            "variants": sorted(f["variants"]),
+        }
+        for san, f in filhos.items()
+    ]
+    saida.sort(key=lambda x: (-x["n"], x["san"]))
+    return jsonify(family=family, path=path, children=saida)
+
+
 @app.get("/api/opening-family")
 def api_opening_family():
     user = request.args.get("user", "").strip().lower()
@@ -800,6 +1005,10 @@ def api_opening_family():
                 "draws": v["d"],
                 "losses": v["l"],
                 "study": _study_links(name),
+                # Linha principal cadastrada e posição ao fim dela: alimentam o
+                # botão Train. Variante sem linha vem com os dois em null.
+                "line": linha_da_variante(name),
+                "fen": fen_da_linha(linha_da_variante(name)),
             }
             for name, v in variants.items()
         ],

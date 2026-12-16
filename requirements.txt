@@ -1,2 +1,5 @@
 Flask==3.1.3
 requests==2.34.2
+# Opcional: só calcula o FEN das linhas da árvore de aberturas. Sem ele o app
+# roda igual, com fen=null nos nós (o botão Train fica desativado).
+chess==2.0.0

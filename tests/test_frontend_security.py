@@ -32,7 +32,7 @@ def test_controles_do_grafico_e_estados_existem():
         'id="chart-tc"',
         'id="chart-msg"',
         "async function loadChart()",
-        "Não há partidas nesse período",
+        "No games in this period",
     ):
         assert token in html, f"controle/estado ausente no gráfico: {token}"
 
