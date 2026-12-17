@@ -144,6 +144,31 @@
     const pre = review && (carregando || (cheio && !raiz.hidden));
     arena.classList.toggle("rv-pre", pre);
     arena.classList.toggle("rv-pos", review && !pre && cheio && raiz.hidden);
+    posicionarGrafico();
+  }
+
+  /* Batch 8, item 2: com o resumo aberto, o gráfico de eval mora na vaga logo
+     abaixo de Players; com ele fechado (Start Review), volta ao lugar de origem,
+     marcado por um comentário. É o mesmo nó: o Chart da Eve não é recriado. */
+  const graf = {el: null, ancora: null};
+  function garantirAncora() {
+    if (!graf.el) graf.el = document.querySelector(".an-side .an-grafico");
+    const g = graf.el;
+    if (g && !graf.ancora && g.parentNode && !g.closest(".rs")) {
+      graf.ancora = document.createComment(" an-grafico ");
+      g.parentNode.insertBefore(graf.ancora, g);
+    }
+    return g && graf.ancora ? g : null;
+  }
+  function posicionarGrafico() {
+    const g = garantirAncora();
+    if (!g) return;
+    const raiz = estado.ultimo ? estado.ultimo.raiz : document.getElementById("an-resumo");
+    const vaga = raiz && !raiz.hidden && document.body.classList.contains("review")
+      ? raiz.querySelector(":scope > .rs-graf") : null;
+    if (vaga) { if (g.parentNode !== vaga) vaga.appendChild(g); return; }
+    const a = graf.ancora;
+    if (a.parentNode && a.nextSibling !== g) a.parentNode.insertBefore(g, a.nextSibling);
   }
 
   /* ---------- Batch 7, item 8: painel de carregamento ----------
@@ -344,7 +369,9 @@
     sJ.appendChild(el("span", "rs-rot", "Players"));
     [["w", d.w, o.avatarW], ["b", d.b, o.avatarB]].forEach(([lado, j, avatar]) => {
       const nome = String(j.nome || (lado === "w" ? "White" : "Black"));
-      const box = el("div", "rs-jog " + lado + (venc === lado ? " venceu" : ""));
+      /* Batch 8: quem ganhou em verde ("won"), quem perdeu em vermelho ("lost"). */
+      const perdeu = !!venc && venc !== lado;
+      const box = el("div", "rs-jog " + lado + (venc === lado ? " venceu" : perdeu ? " perdeu" : ""));
       const av = el("span", "rs-av" + (lado === "b" ? " pretas" : ""));
       av.setAttribute("aria-hidden", "true");
       if (typeof avatar === "string" && /^https:\/\//.test(avatar)) {
@@ -359,13 +386,20 @@
       nm.title = nome;
       box.append(av, nm);
       if (j.elo) box.appendChild(el("span", "rs-elo", String(j.elo)));
-      box.appendChild(el("span", "rs-res" + (empate ? " empate" : ""), venc === lado ? "won" : empate ? "draw" : ""));
+      box.appendChild(el("span", "rs-res" + (empate ? " empate" : perdeu ? " perdeu" : ""),
+        venc === lado ? "won" : perdeu ? "lost" : empate ? "draw" : ""));
       box.setAttribute("aria-label", `${lado === "w" ? "White" : "Black"}: ${nome}` +
-        (j.elo ? `, ${j.elo}` : "") + (venc === lado ? ", won" : empate ? ", draw" : ""));
+        (j.elo ? `, ${j.elo}` : "") + (venc === lado ? ", won" : perdeu ? ", lost" : empate ? ", draw" : ""));
       box.setAttribute("role", "group");
       sJ.appendChild(box);
     });
     frag.appendChild(sJ);
+
+    /* Batch 8, item 2: o gráfico de eval entra aqui (Players → gráfico → Accuracy).
+       Só a vaga; o nó do gráfico é movido por posicionarGrafico(), sem recriar o Chart. */
+    const sG = el("div", "rs-sec rs-graf");
+    sG.appendChild(el("span", "rs-rot", "Evaluation"));
+    frag.appendChild(sG);
 
     /* Precisão */
     const sP = el("div", "rs-sec rs-grid");
@@ -440,10 +474,9 @@
     });
     frag.appendChild(go);
 
-    if (o.fonteRating) {
-      frag.appendChild(el("p", "rs-nota", `Estimated rating is an approximation from accuracy (${o.fonteRating}), not a measured rating.`));
-    }
-
+    /* O gráfico passa direto para a vaga nova: não fica fora do DOM nem um instante. */
+    const g = garantirAncora();
+    if (g) sG.appendChild(g);
     raiz.replaceChildren(frag);
     raiz.hidden = !!estado.dispensado[chave];
     sincronizar(raiz);

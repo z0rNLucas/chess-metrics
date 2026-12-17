@@ -43,8 +43,11 @@ body.dark .tb-arrows{--seta-borda:rgba(10,10,14,.7)}
 .setas-tg input:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 
 /* ---------- Sidebar top 3 ---------- */
-.top3-box{margin:4px 0 14px}
+.top3-box{position:relative;margin:4px 0 14px}
 .top3-box[hidden]{display:none}
+/* Batch 8, item 7: profundidade da busca em pequeno, no canto do box. */
+.top3-prof{position:absolute;top:2px;right:0;font:500 10px var(--mono);letter-spacing:.06em;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.top3-prof[hidden]{display:none}
 /* Batch 7: altura fixa de N linhas (--n vem do JS: 3 no Review, 1 no Board).
    Skeleton, linhas reais e avisos cabem no mesmo espaço: nada pula. */
 .top3-lances{

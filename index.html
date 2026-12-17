@@ -1426,7 +1426,7 @@ body.dark ::selection{background:rgba(224,102,75,.35);color:var(--ink)}
 <!-- Conceito "Súmula": a home é a primeira página de uma súmula de torneio.
      Origem: Shared/prototipos/p1-sumula.html (tela #home). Ids usados pelo
      script da landing: landing, enter-form, landing-user, landing-go,
-     landing-msg, landing-continue, landing-review, landing-scroll, showcase. -->
+     landing-msg, landing-review, landing-scroll, showcase. -->
 <section id="landing">
   <div class="s-wrap">
     <header class="mast">
@@ -1456,7 +1456,6 @@ body.dark ::selection{background:rgba(224,102,75,.35);color:var(--ink)}
           <button type="submit" class="btn btn-primary" id="landing-go"><span class="spin" aria-hidden="true"></span><span>Load my games</span><i data-i="arrowR" aria-hidden="true"></i></button>
         </form>
         <p class="hero-msg" id="landing-msg" role="status" aria-live="polite"></p>
-        <button type="button" class="resume" id="landing-continue" hidden></button>
         <div class="h-note">
           <!-- Atalho para a tela de review: analisar uma partida não precisa de nick. -->
           <button type="button" class="btn alt btn-review" id="landing-review">Review a game <i data-i="search" aria-hidden="true"></i></button>
@@ -1869,8 +1868,8 @@ body.dark ::selection{background:rgba(224,102,75,.35);color:var(--ink)}
             </select>
             <span class="hint">Time is more predictable. Depth always gives the same result.</span>
           </label>
-          <label id="an-cfg-l-tempo">Time per move <output id="an-cfg-tempo-v">5 s</output>
-            <input type="range" id="an-cfg-tempo" min="1" max="15" step="1" value="5">
+          <label id="an-cfg-l-tempo">Time per move <output id="an-cfg-tempo-v">200 ms</output>
+            <input type="range" id="an-cfg-tempo" min="50" max="5000" step="50" value="200">
             <span class="hint">How long the engine thinks about each position.</span>
           </label>
           <label id="an-cfg-l-prof">Depth
@@ -3315,6 +3314,27 @@ function linhasDe(nomeVariante, nomeFamilia) {
 
    Fallback: stockfish 10.0.2 asm.js (arquivo único, sem WASM), servido pelo jsDelivr. */
 
+/* ---- Recado "tb:analise-parcial" (window) ------------------------------------
+   Enquanto o motor ainda está pensando na posição que está na tela, cada linha
+   de `info` aproveitável vira um evento em window, para quem quiser desenhar o
+   resultado parcial (as setas de static/js/setas-arvore.js, por exemplo):
+
+     window.addEventListener("tb:analise-parcial", ev => { ev.detail… });
+
+   detail = {
+     fen,              posição analisada (a que está na tela)
+     multipv,          1, 2 ou 3 — a ordem da linha (1 é a melhor)
+     depth,            profundidade já alcançada nesta linha
+     cp,               avaliação em centipeões, do lado que joga, ou null
+     mate,             lances até o mate (negativo = sofrendo), ou null
+     pv                array de lances UCI, do mais imediato em diante
+   }
+
+   Garantias: só sai linha da busca atual (as atrasadas são descartadas por
+   motor.req) e, por posição, cada multipv sai no máximo ~10 vezes por segundo.
+   O evento é só aviso: quem guarda o resultado continua sendo
+   cmGuardarAnaliseViva, que não mudou. */
+
 /* Isolamento cross-origin (COOP/COEP vêm do app.py). Sem ele o navegador não
    entrega memória compartilhada e só o build de uma thread roda. A verificação
    que vale é `crossOriginIsolated`: o objeto SharedArrayBuffer pode existir e
@@ -3353,14 +3373,18 @@ function sfBuilds() { return MT ? SF_MOTORES : SF_MOTORES.filter(m => !m.mt); }
 /* ---- Configuração do motor (painel da engrenagem) ----
    Guardada em localStorage para a próxima visita. Os nomes dos campos são os
    mesmos que aparecem no painel, em português, para ficar fácil de ligar um ao
-   outro: modo ("tempo" | "prof"), tempo em segundos, prof em plies, linhas
+   outro: modo ("tempo" | "prof"), tempo em MILISSEGUNDOS por lance, prof em plies, linhas
    (MultiPV do tabuleiro ao vivo), workers (análises ao mesmo tempo), threads
    (núcleos por análise) e hash (memória por análise, em MB). */
 const EN_CHAVE = "chess_engine_config";
 const EN_NUCLEOS = Math.max(1, Number(navigator.hardwareConcurrency) || 4);
 const EN_HASHES = [1, 4, 16, 32, 64];
-const EN_TEMPO_MIN = 1, EN_TEMPO_MAX = 15;
+/* Tempo por lance em milissegundos: o passo de 50 ms mantém o controle curto e
+   evita valores quebrados vindos de uma configuração antiga. */
+const EN_TEMPO_MIN = 50, EN_TEMPO_MAX = 5000, EN_TEMPO_PASSO = 50;
 const EN_PROF_MIN = 10, EN_PROF_MAX = 20;
+/* Versão do formato salvo. Subiu para 2 quando `tempo` deixou de ser segundos. */
+const EN_VERSAO = 2;
 
 /* Divide os núcleos entre as análises simultâneas, sempre ≥ 1. */
 function enThreadsPara(workers) {
@@ -3373,9 +3397,11 @@ function enPreset(nome) {
     : nome === "maximo" ? Math.min(8, EN_NUCLEOS)
       : Math.min(4, EN_NUCLEOS);
   return {
-    modo: nome === "rapido" ? "tempo" : "prof",
-    tempo: nome === "rapido" ? 2 : nome === "maximo" ? 10 : 5,
-    prof: nome === "rapido" ? 12 : nome === "maximo" ? 20 : 16,
+    modo: nome === "maximo" ? "prof" : "tempo",
+    tempo: nome === "rapido" ? 100 : nome === "maximo" ? 1000 : 200,
+    /* Máximo busca por profundidade 16: mais fundo que isso, em WASM, cada lance
+       passa de vários segundos e a partida inteira vira uma espera longa. */
+    prof: nome === "rapido" ? 12 : 16,
     linhas: 3,
     workers: w,
     threads: enThreadsPara(w),
@@ -3386,11 +3412,13 @@ function enPreset(nome) {
 const EN_PRESETS = {rapido: "Fast", equilibrado: "Balanced", maximo: "Maximum"};
 const EN_PADRAO = enPreset("equilibrado");
 
-function enNoIntervalo(v, min, max, padrao) {
+function enNoIntervalo(v, min, max, padrao, passo) {
   /* Campo ausente cai no padrão. `Number(null)` é 0, não NaN: sem este teste
-     uma configuração vazia viraria o mínimo de cada controle. */
+     uma configuração vazia viraria o mínimo de cada controle. `passo` arredonda
+     para o múltiplo mais perto (o tempo por lance anda de 50 em 50 ms). */
   if (v === null || v === undefined || v === "") return padrao;
-  const n = Math.round(Number(v));
+  const p = passo && passo > 1 ? passo : 1;
+  const n = Math.round(Number(v) / p) * p;
   if (!isFinite(n)) return padrao;
   return Math.max(min, Math.min(max, n));
 }
@@ -3414,7 +3442,7 @@ function enNormalizar(bruto, fixo) {
   const p = EN_PADRAO;
   const c = {
     modo: bruto && bruto.modo === "prof" ? "prof" : "tempo",
-    tempo: enNoIntervalo(bruto && bruto.tempo, EN_TEMPO_MIN, EN_TEMPO_MAX, p.tempo),
+    tempo: enNoIntervalo(bruto && bruto.tempo, EN_TEMPO_MIN, EN_TEMPO_MAX, p.tempo, EN_TEMPO_PASSO),
     prof: enNoIntervalo(bruto && bruto.prof, EN_PROF_MIN, EN_PROF_MAX, p.prof),
     linhas: enNoIntervalo(bruto && bruto.linhas, 1, 5, p.linhas),
     workers: enNoIntervalo(bruto && bruto.workers, 1, EN_NUCLEOS, p.workers),
@@ -3425,14 +3453,36 @@ function enNormalizar(bruto, fixo) {
   return c;
 }
 
-let engCfg = (() => {
-  try { return enNormalizar(JSON.parse(localStorage.getItem(EN_CHAVE) || "null")); }
-  catch (_e) { return enNormalizar(null); }
-})();
+/* Converte uma configuração gravada antes da versão 2, quando `tempo` estava em
+   segundos (1 a 15). Só o campo tempo muda; o resto segue como o usuário deixou.
+   A versão fica gravada junto, então a conversão acontece uma vez só. */
+function enMigrar(bruto) {
+  if (!bruto || typeof bruto !== "object") return bruto;
+  if (Number(bruto.versao) >= EN_VERSAO) return bruto;
+  const t = Number(bruto.tempo);
+  const c = Object.assign({}, bruto);
+  c.tempo = isFinite(t) && t > 0 && t <= 15 ? t * 1000 : EN_PADRAO.tempo;
+  c.versao = EN_VERSAO;
+  return c;
+}
+
+let engCfg = enNormalizar(null);
+let enPrecisaRegravar = false;
+try {
+  const salvo = JSON.parse(localStorage.getItem(EN_CHAVE) || "null");
+  if (salvo && typeof salvo === "object") {
+    /* Sem campo `versao` o Number() dá NaN, e toda comparação com NaN é falsa:
+       por isso o teste é o inverso de "já está na versão nova". */
+    enPrecisaRegravar = !(Number(salvo.versao) >= EN_VERSAO);
+    engCfg = enNormalizar(enMigrar(salvo));
+  }
+} catch (_e) { engCfg = enNormalizar(null); }
+/* Grava a versão nova na hora, senão a conversão rodaria de novo a cada visita. */
+if (enPrecisaRegravar) enGravar();
 
 function enGravar() {
   const {modo, tempo, prof, linhas, workers, threads, hash} = engCfg;
-  try { localStorage.setItem(EN_CHAVE, JSON.stringify({modo, tempo, prof, linhas, workers, threads, hash})); }
+  try { localStorage.setItem(EN_CHAVE, JSON.stringify({versao: EN_VERSAO, modo, tempo, prof, linhas, workers, threads, hash})); }
   catch (_e) { /* sem espaço: segue só nesta sessão */ }
 }
 
@@ -3449,7 +3499,8 @@ function enAssinatura() {
 /* Comando de busca do UCI para a configuração atual. */
 function enComandoGo() {
   const c = engCfg;
-  return c.modo === "tempo" ? "go movetime " + c.tempo * 1000 : "go depth " + c.prof;
+  /* `tempo` já está em milissegundos, que é a unidade do movetime do UCI. */
+  return c.modo === "tempo" ? "go movetime " + c.tempo : "go depth " + c.prof;
 }
 
 const SF_PROFUNDIDADES = [12, 16, 20];
@@ -3561,6 +3612,33 @@ function lerInfo(linha) {
   };
 }
 
+/* Dispara o "tb:analise-parcial" descrito no topo deste bloco. A janela de
+   100 ms deixa passar um evento por linha (multipv) e segura o resto: mesmo com
+   o motor despejando dezenas de `info` por segundo, quem ouve recebe ~10 por
+   segundo em cada linha. Trocar de posição zera a janela na hora. */
+const TB_PARCIAL_MS = 100;
+const _tbParcial = {fen: "", janela: 0, vistos: new Set()};
+
+function tbEmitirParcial(fen, info) {
+  if (!fen || !info || !info.pv || !info.pv.length) return;
+  if (!(info.multipv >= 1 && info.multipv <= 3)) return;
+  const agora = (window.performance && performance.now) ? performance.now() : Date.now();
+  if (_tbParcial.fen !== fen) { _tbParcial.fen = fen; _tbParcial.janela = 0; _tbParcial.vistos.clear(); }
+  if (agora - _tbParcial.janela >= TB_PARCIAL_MS) { _tbParcial.janela = agora; _tbParcial.vistos.clear(); }
+  else if (_tbParcial.vistos.has(info.multipv)) return;
+  _tbParcial.vistos.add(info.multipv);
+  try {
+    window.dispatchEvent(new CustomEvent("tb:analise-parcial", {detail: {
+      fen: fen,
+      multipv: info.multipv,
+      depth: info.depth,
+      cp: info.tipo === "cp" ? info.valor : null,
+      mate: info.tipo === "mate" ? info.valor : null,
+      pv: info.pv.slice()
+    }}));
+  } catch (_e) { /* ouvinte quebrado não pode derrubar a análise */ }
+}
+
 /* Analisa uma posição. Cancela a busca anterior; chama aoReceber(info) ou aoReceber({erro:true}). */
 async function motorAnalisar(fen, aoReceber) {
   const id = ++motor.req;
@@ -3571,7 +3649,7 @@ async function motorAnalisar(fen, aoReceber) {
   motor.cb = linha => {
     if (id !== motor.req) return;
     const info = lerInfo(linha);
-    if (info) aoReceber(info);
+    if (info) { tbEmitirParcial(fen, info); aoReceber(info); }
   };
   w.postMessage("stop");
   w.postMessage("position fen " + fen);
@@ -5719,7 +5797,7 @@ const AN_PROF_VAR = 16;
 /* Como a busca está configurada agora, em uma frase para a tela. */
 function anModoTexto() {
   return engCfg.modo === "tempo"
-    ? `${engCfg.tempo}s per move`
+    ? `${engCfg.tempo} ms per move`
     : `depth ${engCfg.prof}`;
 }
 
@@ -6165,11 +6243,12 @@ function anGravarCache(id, dados) {
 const AN_ID_SERVIDOR = /^[0-9]{3,20}$|^[0-9a-fA-F-]{20,40}$/;
 
 /* Em modo "tempo" a profundidade não limita a busca, e vice-versa: só viaja o
-   parâmetro que de fato mandou na análise. */
+   parâmetro que de fato mandou na análise. O servidor conta o tempo em segundos
+   (faixa 0 a 3600), então aqui os milissegundos viram segundos. */
 function anMotorParams() {
   return {
     depth: engCfg.modo === "tempo" ? 0 : engCfg.prof,
-    tempo: engCfg.modo === "tempo" ? engCfg.tempo : 0,
+    tempo: engCfg.modo === "tempo" ? engCfg.tempo / 1000 : 0,
     threads: engCfg.threads
   };
 }
@@ -6533,11 +6612,7 @@ function anPintarResumo() {
       <span class="hint">${d.analisados} of ${d.lances + 1} positions analyzed</span>
       <button type="button" id="an-rever">Start review</button>
     </header>
-    <div class="rs-lados">${lado("w", d.w)}${lado("b", d.b)}</div>
-    <p class="rs-nota hint">Estimated rating comes from accuracy
-      (${escapeHtml(AN_RATING_FONTE)}) and is a rough indication, not a measured
-      rating: on 19 analyzed games it missed the player’s real rating by about
-      ${AN_RATING_ERRO} points on average.</p>`;
+    <div class="rs-lados">${lado("w", d.w)}${lado("b", d.b)}</div>`;
   el.hidden = false;
 }
 
@@ -6747,7 +6822,8 @@ function anPintarGrafico() {
   const cv = $("#an-chart");
   if (!cv || !window.Chart) return;
   /* `null` vira buraco na linha: a posição ainda está na fila. */
-  const dados = analise.cps.map(c => (typeof c === "number" ? Math.max(-10, Math.min(10, c / 100)) : null));
+  /* Batch 8: escala em ±4 peões (corte linear): ±2 ocupa metade da altura. */
+  const dados = analise.cps.map(c => (typeof c === "number" ? Math.max(-4, Math.min(4, c / 100)) : null));
   if (analise.chart) { analise.chart.destroy(); analise.chart = null; }
   analise.chart = new Chart(cv.getContext("2d"), {
     type: "line",
@@ -6777,11 +6853,18 @@ function anPintarGrafico() {
         anIrPara(pontos[0].index);
       },
       plugins: {legend: {display: false}, tooltip: {callbacks: {
-        label: ctx => "eval " + (ctx.parsed.y >= 0 ? "+" : "") + ctx.parsed.y.toFixed(1)
+        /* Valor real no texto; passou de ±4, avisa que o desenho foi cortado. */
+        label: ctx => {
+          const bruto = analise.cps[ctx.dataIndex];
+          const p = typeof bruto === "number" ? bruto / 100 : ctx.parsed.y;
+          const txt = Math.abs(p) >= 90 ? `eval ${p > 0 ? "+" : "−"}mate` : "eval " + (p >= 0 ? "+" : "") + p.toFixed(1);
+          return Math.abs(p) > 4 ? `${txt} (chart capped at ${p > 0 ? "+" : "−"}4)` : txt;
+        }
       }}},
       scales: {
         x: {ticks: {color: "#4F5857", maxTicksLimit: 12}, grid: {color: "rgba(30,42,47,.1)"}},
-        y: {min: -10, max: 10, ticks: {color: "#4F5857", stepSize: 5}, grid: {color: "rgba(30,42,47,.1)"}}
+        y: {min: -4, max: 4, ticks: {color: "#4F5857", stepSize: 2, autoSkip: false,
+          callback: v => (v > 0 ? "+" : "") + v}, grid: {color: "rgba(30,42,47,.1)"}}
       }
     }
   });
@@ -7258,7 +7341,7 @@ function anCfgPintar() {
   set("#an-cfg-workers", engCfg.workers);
   set("#an-cfg-threads", engCfg.threads);
   set("#an-cfg-hash", engCfg.hash);
-  txt("#an-cfg-tempo-v", engCfg.tempo + " s");
+  txt("#an-cfg-tempo-v", engCfg.tempo + " ms");
   txt("#an-cfg-linhas-v", engCfg.linhas);
   txt("#an-cfg-workers-v", engCfg.workers);
   txt("#an-cfg-threads-v", engCfg.threads);
@@ -7317,7 +7400,7 @@ function anLigarCfg() {
     /* `input` só move o número ao lado; `change` (soltar o controle) aplica. */
     if (el.type === "range") el.addEventListener("input", () => {
       const saida = $(id + "-v");
-      if (saida) saida.textContent = campo === "tempo" ? el.value + " s" : el.value;
+      if (saida) saida.textContent = campo === "tempo" ? el.value + " ms" : el.value;
     });
     el.addEventListener("change", () => anCfgAplicar({[campo]: el.value}, fixo));
   };
@@ -7622,7 +7705,10 @@ function cmTopLances(fen, n) {
       motor.cb = linha => {
         if (id !== motor.req) { terminar(); return; }
         const info = lerInfo(linha);
-        if (info && info.pv && info.pv.length) achados[info.multipv] = info;
+        if (info && info.pv && info.pv.length) {
+          achados[info.multipv] = info;
+          tbEmitirParcial(fen, info);
+        }
         if (/^bestmove\s/.test(linha)) terminar();
       };
       w.postMessage("stop");
@@ -7834,7 +7920,6 @@ loadOpponents().catch(() => {}).then(() => load().catch(e => setStatus(e.message
   const msg = document.getElementById("landing-msg");
   const go = document.getElementById("landing-go");
   const campo = document.getElementById("landing-user");
-  const continuar = document.getElementById("landing-continue");
   const USER_RE = /^[a-z0-9_-]{1,50}$/;
 
   /* ---- Tilt 3D ---- */
@@ -7915,7 +8000,7 @@ loadOpponents().catch(() => {}).then(() => load().catch(e => setStatus(e.message
       landing.hidden = false;
       landing.classList.remove("fading");
       window.scrollTo(0, 0);
-      atualizarContinuar();
+      preencherUsuario();
     };
     if (reduzido) return troca();
     app.style.opacity = "0";
@@ -7937,7 +8022,6 @@ loadOpponents().catch(() => {}).then(() => load().catch(e => setStatus(e.message
     }
     go.classList.add("loading");
     go.disabled = true;
-    continuar.disabled = true;
     msg.textContent = "Downloading games… the first time can take a few minutes.";
     const anterior = localStorage.getItem("chessUser");
     document.getElementById("user").value = u;
@@ -7948,12 +8032,10 @@ loadOpponents().catch(() => {}).then(() => load().catch(e => setStatus(e.message
     if (window.chessEspera) window.chessEspera.fechar(ok);
     go.classList.remove("loading");
     go.disabled = false;
-    continuar.disabled = false;
     if (!ok) {
-      // não grava um usuário que falhou: mantém o anterior em "Continuar como".
+      // não grava um usuário que falhou: mantém o anterior guardado.
       if (anterior) localStorage.setItem("chessUser", anterior); else localStorage.removeItem("chessUser");
       document.getElementById("user").value = anterior || "";
-      atualizarContinuar();
       msg.textContent = document.getElementById("status").textContent || "Couldn’t load that username. Check the name and try again.";
       return;
     }
@@ -7966,26 +8048,14 @@ loadOpponents().catch(() => {}).then(() => load().catch(e => setStatus(e.message
     enterDashboard(campo.value);
   });
 
-  /* ---- Usuário salvo: botão "Continuar como X" ---- */
-  function atualizarContinuar() {
+  /* ---- Usuário salvo ----
+     O botão "Continue as X" saiu da home; o nome guardado continua servindo para
+     já deixar o campo preenchido, então entrar de novo é só apertar o botão. */
+  function preencherUsuario() {
     const salvo = (localStorage.getItem("chessUser") || "").trim().toLowerCase();
-    if (!salvo) { continuar.hidden = true; return; }
-    campo.value = campo.value || salvo;
-    continuar.textContent = "";
-    continuar.appendChild(document.createTextNode("Continue as "));
-    const nome = document.createElement("b");
-    nome.textContent = salvo;
-    continuar.appendChild(nome);
-    continuar.hidden = false;
+    if (salvo && !campo.value) campo.value = salvo;
   }
-  atualizarContinuar();
-
-  continuar.onclick = () => {
-    mostrarApp();
-    if (!window.dadosProntos || !window.dadosProntos()) {
-      window.load().catch(() => {});
-    }
-  };
+  preencherUsuario();
 
   document.getElementById("go-home").onclick = goHome;
 

@@ -197,7 +197,11 @@
     lista.setAttribute("aria-live", "polite");
     /* Batch 7: altura fixa de N linhas (3 no Review, 1 no Board), sem pulo de layout. */
     lista.style.setProperty("--n", soMelhor ? "1" : "3");
-    box.append(h, lista);
+    /* Batch 8: profundidade atual da busca (evento tb:analise-parcial). */
+    const prof = criar("span", "top3-prof");
+    prof.hidden = true;
+    prof.title = "Search depth";
+    box.append(h, prof, lista);
 
     let lado = null, antes = null;
     if (tipo === "review") {
@@ -213,7 +217,7 @@
     lado.querySelectorAll(":scope > .top3-box").forEach(n => n.remove());
     lado.insertBefore(box, antes);
 
-    const ctx = {container, api, tipo, toggle: tg, box, lista, req: 0, timer: 0};
+    const ctx = {container, api, tipo, toggle: tg, box, lista, prof, req: 0, timer: 0, fen: "", parcial: {}};
     tg.checked = setasLigadas();
     tg.addEventListener("change", () => {
       gravarSetas(tg.checked);
@@ -244,6 +248,7 @@
   }
 
   function mensagem(ctx, texto) {
+    ctx.fen = "";
     const p = criar("p", "top3-msg", texto);
     ctx.lista.replaceChildren(p);
     ctx.lista.removeAttribute("aria-busy");
@@ -285,25 +290,92 @@
     }).filter(Boolean).slice(0, 3);
   }
 
-  function pintarLinhas(ctx, itens, fen) {
-    const pretas = String(fen || "").split(" ")[1] === "b";
-    const frag = document.createDocumentFragment();
-    itens.forEach((m, i) => {
-      const rank = i + 1;
-      const b = criar("button", "top3-row");
+  /* Batch 8, item 7: uma linha por vez. Cria a linha do rank se faltar (na ordem)
+     e só troca o texto que mudou: nada de refazer a lista, nada pisca. O esqueleto
+     sai quando chega a primeira linha de verdade. */
+  function linhaTop3(ctx, rank, m, pretas) {
+    const lista = ctx.lista;
+    lista.querySelectorAll(":scope > .top3-sk, :scope > .top3-sr, :scope > .top3-msg").forEach(n => n.remove());
+    let b = lista.querySelector(`:scope > .top3-row[data-rank="${rank}"]`);
+    if (!b) {
+      b = criar("button", "top3-row");
       b.type = "button";
       b.dataset.rank = String(rank);
       b.setAttribute("aria-pressed", "false");
-      const ev = textoAval(m, pretas);
-      b.setAttribute("aria-label", `Move ${rank}: ${m.san}, ${ev}. Show its arrow`);
       const dot = criar("span", "top3-dot");
       dot.setAttribute("aria-hidden", "true");
-      b.append(dot, criar("span", "top3-san", m.san), criar("span", "top3-ev", ev));
-      frag.appendChild(b);
+      b.append(dot, criar("span", "top3-san"), criar("span", "top3-ev"));
+      const depois = [...lista.querySelectorAll(":scope > .top3-row[data-rank]")].find(x => Number(x.dataset.rank) > rank);
+      lista.insertBefore(b, depois || null);
+    }
+    const ev = textoAval(m, pretas);
+    const s = b.querySelector(".top3-san"), e = b.querySelector(".top3-ev");
+    if (s.textContent !== m.san) s.textContent = m.san;
+    if (e.textContent !== ev) e.textContent = ev;
+    const rot = `Move ${rank}: ${m.san}, ${ev}. Show its arrow`;
+    if (b.getAttribute("aria-label") !== rot) b.setAttribute("aria-label", rot);
+  }
+
+  function pintarLinhas(ctx, itens, fen) {
+    const pretas = String(fen || "").split(" ")[1] === "b";
+    itens.forEach((m, i) => linhaTop3(ctx, i + 1, m, pretas));
+    ctx.lista.querySelectorAll(":scope > .top3-row[data-rank]").forEach(b => {
+      if (Number(b.dataset.rank) > itens.length) b.remove();
     });
-    ctx.lista.replaceChildren(frag);
     ctx.lista.removeAttribute("aria-busy");
   }
+
+  function mostrarProfundidade(ctx, depth) {
+    const d = Number(depth);
+    if (!ctx.prof) return;
+    if (!(d > 0)) { ctx.prof.hidden = true; ctx.prof.textContent = ""; return; }
+    const t = `depth ${d}`;
+    if (ctx.prof.textContent !== t) ctx.prof.textContent = t;
+    ctx.prof.hidden = false;
+  }
+
+  const chaveFen = f => String(f || "").trim().split(/\s+/).slice(0, 4).join(" ");
+
+  /* SAN do 1º lance da PV, ou null se ele não for legal aqui (linha de outra posição). */
+  function lanceDaPv(ctx, fen, uci) {
+    const jogo = ctx.api && ctx.api.estado && ctx.api.estado.jogo;
+    if (!jogo || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) return null;
+    try {
+      const g = new jogo.constructor(fen);
+      const mv = g.move({from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || "q"});
+      return mv && mv.san ? {de: uci.slice(0, 2), para: uci.slice(2, 4), san: mv.san} : null;
+    } catch (_e) { return null; }
+  }
+
+  /* Evento da Eve: {fen, multipv, depth, cp, mate, pv}. Só vale para a posição que
+     está na tela; o resto é ignorado. */
+  function aoParcial(ev) {
+    const d = ev && ev.detail;
+    if (!d || !d.fen) return;
+    const rank = Number(d.multipv) || 1;
+    const pv = Array.isArray(d.pv) ? d.pv : String(d.pv || "").split(/\s+/);
+    const num = v => (v === null || v === undefined || v === "" ? NaN : Number(v));
+    contextos.forEach((ctx, c) => {
+      if (!c.isConnected || !ctx.fen || ctx.box.hidden || !setasLigadas()) return;
+      if (chaveFen(d.fen) !== chaveFen(ctx.fen)) return;
+      if (rank < 1 || rank > (ctx.tipo === "board" ? 1 : 3)) return;
+      const m = lanceDaPv(ctx, ctx.fen, String(pv[0] || ""));
+      if (!m) return;
+      m.cp = num(d.cp);
+      m.mate = num(d.mate);
+      linhaTop3(ctx, rank, m, String(ctx.fen).split(" ")[1] === "b");
+      /* Continua "ocupado" para leitores de tela até o resultado final. */
+      ctx.lista.setAttribute("aria-busy", "true");
+      mostrarProfundidade(ctx, d.depth);
+      /* A seta acompanha a linha 1 (ou a linha que o usuário marcou). */
+      ctx.parcial[rank] = {de: m.de, para: m.para, cor: COR_ENGINE, rank};
+      const reg = registro(ctx.api);
+      reg.lista = Object.values(ctx.parcial);
+      desenharSetas(ctx.api);
+    });
+  }
+  /* Captura na window: pega o evento venha ele da window, do document ou do tabuleiro. */
+  window.addEventListener("tb:analise-parcial", aoParcial, true);
 
   function analisePropriaPronta(ctx) {
     const e = ctx.api.estado;
@@ -333,6 +405,9 @@
     ctx.box.hidden = !on;
     clearTimeout(ctx.timer);
     const id = ++ctx.req;
+    ctx.fen = "";
+    ctx.parcial = {};
+    mostrarProfundidade(ctx, 0);
     pintar(api, []);
     if (!on) { ctx.lista.replaceChildren(); return; }
     const jogo = api.estado && api.estado.jogo;
@@ -340,6 +415,7 @@
     if (jogo && jogo.isGameOver()) { mensagem(ctx, "Game over · no moves to suggest."); return; }
     if (typeof window.cmTopLances !== "function") { mensagem(ctx, "Top moves aren’t available yet."); return; }
     esqueletoTop3(ctx);
+    ctx.fen = fen;
     /* Pequena espera: navegar lance a lance (ou o autoplay) não enfileira o motor. */
     ctx.timer = setTimeout(async () => {
       /* O tabuleiro livre já roda a própria análise no mesmo motor: espera ela
@@ -370,11 +446,24 @@
         } catch (_e) { return true; }
       };
       const todos = normalizar(res);
-      if (todos.length && !todos.every(legal)) { mensagem(ctx, "Engine is out of sync for this position."); return; }
+      /* Linhas parciais já conferidas nesta posição valem mais que um final trocado. */
+      const temParcial = Object.keys(ctx.parcial).length > 0;
+      if (todos.length && !todos.every(legal)) {
+        if (temParcial) { ctx.lista.removeAttribute("aria-busy"); ctx.fen = ""; return; }
+        mensagem(ctx, "Engine is out of sync for this position."); return;
+      }
       const itens = todos.slice(0, quantos);
-      if (!itens.length) { mensagem(ctx, "No suggestions for this position."); return; }
+      if (!itens.length) {
+        if (temParcial) { ctx.lista.removeAttribute("aria-busy"); ctx.fen = ""; return; }
+        mensagem(ctx, "No suggestions for this position."); return;
+      }
+      const marcada = ctx.lista.querySelector('.top3-row[aria-pressed="true"]');
       pintarLinhas(ctx, itens, fen);
       pintar(api, itens.map((m, i) => ({de: m.de, para: m.para, cor: CORES[i + 1], rank: i + 1})));
+      /* A linha que o usuário marcou durante a busca continua marcada. */
+      if (marcada && marcada.isConnected && Number(marcada.dataset.rank) <= itens.length) destacar(api, Number(marcada.dataset.rank));
+      else ctx.lista.querySelectorAll(".top3-row").forEach(b => b.setAttribute("aria-pressed", "false"));
+      ctx.fen = "";
       retomarAnalise(ctx);
     }, 160);
   }

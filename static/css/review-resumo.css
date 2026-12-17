@@ -49,6 +49,15 @@ body.dark .rs{
 .rs-elo{font:500 11px var(--mono);color:var(--ink-2);font-variant-numeric:tabular-nums}
 .rs-res{min-height:1.2em;font:600 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--up)}
 .rs-res.empate{color:var(--ink-2)}
+/* Batch 8, item 4: derrota na caneta vermelha do tema. */
+.rs-res.perdeu{color:var(--gold)} /* --gold = caneta vermelha para texto (AA nos dois temas) */
+.rs-jog.perdeu .rs-av{box-shadow:0 0 0 3px var(--kraft-2),0 0 0 5px var(--red)}
+
+/* Batch 8, item 2: gráfico de eval logo abaixo de Players. */
+.an-side>.rs .rs-graf{display:block}
+.rs-graf .rs-rot{display:block;margin-bottom:8px}
+.rs-graf .an-grafico{margin-top:0}
+.rs-graf:not(:has(.an-grafico)){display:none}
 
 /* Caixas de número: a das brancas é sempre clara e a das pretas sempre escura,
    também no modo noturno (lá --paper e --ink se invertem). */
@@ -124,12 +133,13 @@ body.dark .rs .rs-go{box-shadow:6px 7px 0 #0F0F13}
    Só somem da tela (a Eve continua montando; a legenda de classes fica). */
 body.review #an-cards{display:none}
 
-/* Item 7: antes do "Start Review", só o resumo e o gráfico. */
-body.review .an-arena.rv-pre :is(.rv-pbar,.an-side>.top3-box,#an-board .tb-arrows){display:none}
+/* Item 7: antes do "Start Review", só o resumo e o gráfico.
+   Batch 8, item 3: os nomes (barras de jogador) ficam; somem só top 3 e setas da engine. */
+body.review .an-arena.rv-pre :is(.an-side>.top3-box,#an-board .tb-arrows){display:none}
 /* As barras do tabuleiro substituem a lista de jogadores da coluna. */
 body.review .an-arena:has(.rv-pbar) .an-side>#rv-jog{display:none}
 /* Depois: jogadores, relógio, top 3 e súmula entram com um fade curto. */
-body.review .an-arena.rv-pos :is(.rv-pbar,.an-side>.top3-box,.an-side>h3,.an-side>#an-moves){animation:rv-in .32s ease-out both}
+body.review .an-arena.rv-pos :is(.an-side>.top3-box,.an-side>h3,.an-side>#an-moves){animation:rv-in .32s ease-out both}
 body.review .an-arena.rv-pos .an-side>#an-moves{animation-delay:.06s}
 @keyframes rv-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
@@ -174,5 +184,5 @@ body.review.rs-carregando .an-side>:not(.rs-load):not(.an-nav){display:none}
   .rs-sk{animation:none}
   .rs-mais svg{transition:none}
   .rs-cit,.rs-load-barra>i{transition:none}
-  body.review .an-arena.rv-pos :is(.rv-pbar,.an-side>.top3-box,.an-side>h3,.an-side>#an-moves){animation:none}
+  body.review .an-arena.rv-pos :is(.an-side>.top3-box,.an-side>h3,.an-side>#an-moves){animation:none}
 }

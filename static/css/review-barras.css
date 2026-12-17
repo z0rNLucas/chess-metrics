@@ -43,8 +43,16 @@ body.dark .rv-av.b{background:#121216}
 .rv-clk.pouco.ativo{color:#FF9C88}
 body.dark .rv-clk{background:#0F0F13;border-color:rgba(var(--ink-rgb),.35)}
 
+/* Batch 8, itens 4 e 5: resultado na barra (won verde, lost vermelho, draw neutro).
+   O JS só preenche na posição final da partida; no meio da review fica vazio. */
+.rv-res{flex:0 0 auto;padding:2px 5px;font:700 10px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;border:1.5px solid currentColor;border-radius:2px}
+.rv-res[hidden]{display:none}
+.rv-res.venceu{color:var(--up)}
+.rv-res.perdeu{color:var(--gold)} /* --gold = caneta vermelha para texto (AA nos dois temas) */
+.rv-res.empate{color:var(--ink-2)}
+
 /* Alça de redimensionar: sobe para o canto do tabuleiro, acima da barra de baixo. */
-body.review .an-arena:not(.rv-pre) .tb-board-wrap:has(>.rv-pbar.bot:not([hidden]))>.tb-resize{bottom:calc(44px + 6px - 3px)}
+body.review .an-arena .tb-board-wrap:has(>.rv-pbar.bot:not([hidden]))>.tb-resize{bottom:calc(44px + 6px - 3px)}
 
 /* Barra de avaliação do tamanho do tabuleiro (as barras de jogador ficam de fora). */
 body.review .an-arena.rv-eb-medido .an-evalwrap{

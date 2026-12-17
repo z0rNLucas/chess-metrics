@@ -244,3 +244,75 @@ def test_legenda_e_resumo_usam_an_ordem():
     html = HTML.read_text(encoding="utf-8")
     assert "el.innerHTML = AN_ORDEM" in html          # legenda
     assert "const colunas = AN_ORDEM;" in html        # tabela de contagem do resumo
+
+
+# ------------------------------------------------- home sem "Continue as XXX"
+
+
+def test_home_nao_tem_mais_o_botao_continuar():
+    """O botão saiu do HTML e nenhum código ficou apontando para ele."""
+    html = HTML.read_text(encoding="utf-8")
+    assert "landing-continue" not in html
+    assert "atualizarContinuar" not in html
+    assert "continuar.disabled" not in html
+    # o atalho para analisar uma partida continua na home
+    assert 'id="landing-review"' in html
+
+
+# ------------------------------------------- tempo por lance em milissegundos
+
+
+def test_tempo_por_lance_em_milissegundos():
+    html = HTML.read_text(encoding="utf-8")
+    m = re.search(
+        r"const EN_TEMPO_MIN = (\d+), EN_TEMPO_MAX = (\d+), EN_TEMPO_PASSO = (\d+)", html
+    )
+    assert m, "limites de tempo não encontrados em index.html"
+    menor, maior, passo = (int(g) for g in m.groups())
+    assert (menor, maior, passo) == (50, 5000, 50)
+    # o movetime do UCI já está em ms: nada de multiplicar por 1000
+    assert 'go movetime " + c.tempo :' in html
+    assert "c.tempo * 1000" not in html
+    # rótulos da tela em ms
+    assert "${engCfg.tempo} ms per move" in html
+    assert 'engCfg.tempo + " ms"' in html
+    faixa = re.search(r'<input type="range" id="an-cfg-tempo"([^>]*)>', html)
+    assert faixa, "controle de tempo não encontrado"
+    assert 'min="50"' in faixa.group(1)
+    assert 'max="5000"' in faixa.group(1)
+    assert 'step="50"' in faixa.group(1)
+
+
+def test_presets_de_velocidade():
+    """Rápido 100 ms, Equilibrado 200 ms (padrão) e Máximo por profundidade."""
+    html = HTML.read_text(encoding="utf-8")
+    assert 'modo: nome === "maximo" ? "tempo" : "prof"' not in html
+    assert 'modo: nome === "maximo" ? "prof" : "tempo"' in html
+    assert 'tempo: nome === "rapido" ? 100 : nome === "maximo" ? 1000 : 200' in html
+    assert 'prof: nome === "rapido" ? 12 : 16,' in html   # Máximo = profundidade 16
+    # o padrão é o preset Equilibrado, que agora é um preset de tempo
+    assert 'const EN_PADRAO = enPreset("equilibrado");' in html
+
+
+def test_configuracao_salva_tem_versao_e_migracao():
+    html = HTML.read_text(encoding="utf-8")
+    assert "const EN_VERSAO = 2;" in html
+    assert "function enMigrar(bruto)" in html
+    # a versão viaja junto no localStorage, então a conversão roda uma vez só
+    assert "JSON.stringify({versao: EN_VERSAO, modo, tempo" in html
+    assert "if (enPrecisaRegravar) enGravar();" in html
+
+
+# ------------------------------------------------ aviso de análise parcial
+
+
+def test_evento_de_analise_parcial():
+    html = HTML.read_text(encoding="utf-8")
+    assert 'new CustomEvent("tb:analise-parcial"' in html
+    assert "function tbEmitirParcial(fen, info)" in html
+    assert "const TB_PARCIAL_MS = 100;" in html
+    # só multipv 1 a 3, e o guardador da análise viva segue intocado
+    assert "info.multipv >= 1 && info.multipv <= 3" in html
+    assert "cmGuardarAnaliseViva(fen, st.linhas, st.depth);" in html
+    # o recado está documentado no topo do bloco do motor
+    assert 'Recado "tb:analise-parcial"' in html

@@ -158,7 +158,9 @@
     const elo = el("span", "rv-elo");
     const flag = el("span", "rv-flag");
     flag.hidden = true;
-    id.append(tit, nome, elo, flag);
+    const res = el("span", "rv-res");
+    res.hidden = true;
+    id.append(tit, nome, elo, flag, res);
     const clk = el("div", "rv-clk");
     clk.append(iconeRelogio(), el("b", "rv-clk-t"));
     b.append(av, id, clk);
@@ -240,8 +242,22 @@
     const r = relogios(a);
     const fim = idx >= a.sans.length;
     const daVez = idx % 2 === 0 ? "w" : "b";
+    /* Batch 8, itens 4 e 5: won/lost só na posição final (fora de variante) e só
+       com resultado definido no PGN; partida em andamento ("*") não mostra nada. */
+    const mRes = /\[Result "([^"]+)"\]/.exec(String(a.pgn || ""));
+    const resultado = mRes ? mRes[1] : "";
+    const venc = resultado === "1-0" ? "w" : resultado === "0-1" ? "b" : "";
+    const empate = resultado === "1/2-1/2";
+    const mostrarRes = fim && !(v && v.ativa) && (!!venc || empate);
     [b.top, b.bot].forEach(barra => {
       const cor = barra.dataset.cor;
+      const tag = barra.querySelector(".rv-res");
+      if (tag) {
+        const txt = !mostrarRes ? "" : venc === cor ? "won" : venc ? "lost" : "draw";
+        tag.textContent = txt;
+        tag.className = "rv-res" + (txt === "won" ? " venceu" : txt === "lost" ? " perdeu" : txt ? " empate" : "");
+        tag.hidden = !txt;
+      }
       const clk = barra.querySelector(".rv-clk");
       const seg = relogioEm(r, cor, idx);
       clk.hidden = seg === null;
