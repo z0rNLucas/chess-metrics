@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Protótipo 5 · Arcade</title>
+<!-- Fontes: Google Fonts (SIL Open Font License 1.1) -->
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin="anonymous">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet" crossorigin="anonymous">
+<link rel="stylesheet" href="assets/proto.css">
+<style>
+/* Conceito 5 · Arcade: fliperama 8-bit. 60 azul-noite · 30 azul-console · 10 âmbar (+ laranja só para erro) */
+:root{
+  --night:#0B1E2D;  /* 60 */
+  --cons:#12324A;   /* 30 */
+  --cons-2:#1A4462;
+  --amber:#FFB703;  /* 10 */
+  --orange:#FB5607; /* alerta, uso mínimo */
+  --txt:#E8F1F8; --mut:#7FA3BF; --ok:#8ECAE6;
+  --sq-l:#CFE3EE; --sq-d:#3A6F96; --sq-last:rgba(255,183,3,.55); --sq-hl:rgba(251,86,7,.6);
+  --ev-w:#CFE3EE; --ev-b:#0B1E2D; --ev-area:rgba(255,183,3,.25); --ev-line:#FFB703; --ev-dot:#FFB703; --ev-dot-ring:#0B1E2D; --ev-mid:rgba(255,255,255,.3);
+  --ic-w:2.2; --ic-cap:square; --ic-join:miter;
+}
+body{background:var(--night);color:var(--txt);font:400 15px/1.5 Rubik,sans-serif;min-height:100vh;
+  background-image:radial-gradient(rgba(142,202,230,.10) 1px,transparent 1.4px);background-size:16px 16px}
+.px{font-family:Silkscreen,monospace;line-height:1.5}
+.ic{shape-rendering:crispEdges}
+.wrap{max-width:1320px;margin:0 auto;padding:0 44px}
+/* moldura pixelada (assinatura): cantos "mordidos" em degrau */
+.pxbox{position:relative;background:var(--cons);
+  box-shadow:0 -4px 0 0 var(--txt),0 4px 0 0 var(--txt),-4px 0 0 0 var(--txt),4px 0 0 0 var(--txt),0 8px 0 0 rgba(0,0,0,.45),4px 8px 0 0 rgba(0,0,0,.45)}
+.pxbox.amb{box-shadow:0 -4px 0 0 var(--amber),0 4px 0 0 var(--amber),-4px 0 0 0 var(--amber),4px 0 0 0 var(--amber),0 8px 0 0 rgba(0,0,0,.45),4px 8px 0 0 rgba(0,0,0,.45)}
+nav{display:flex;align-items:center;gap:30px;height:86px}
+.logo{display:flex;align-items:center;gap:12px;font:400 16px Silkscreen;color:var(--amber)}
+.logo .spr{width:32px;height:32px}
+nav .links{display:flex;gap:22px;font:400 12px Silkscreen;color:var(--mut)}
+nav .links .on{color:var(--night);background:var(--amber);padding:6px 8px;margin:-6px -8px}
+nav .right{margin-left:auto;font:400 12px Silkscreen;color:var(--mut)}
+nav .right b{color:var(--amber);font-weight:400}
+.btn{display:inline-flex;align-items:center;gap:12px;height:56px;padding:0 24px;background:var(--amber);color:var(--night);border:0;font:400 13px Silkscreen;box-shadow:0 6px 0 #B07D00}
+.blink{animation:none}
+.spr{display:block;image-rendering:pixelated}
+.spr rect{shape-rendering:crispEdges}
+
+/* HOME */
+.hero{display:grid;grid-template-columns:1fr 460px;gap:56px;align-items:center;padding:18px 0 30px}
+.coin{font:400 13px Silkscreen;color:var(--amber)}
+h1{font:400 46px/1.35 Silkscreen;margin:22px 0 24px;letter-spacing:-.02em;text-shadow:5px 5px 0 #000}
+h1 em{font-style:normal;color:var(--amber)}
+.lead{font-size:18px;color:var(--mut);max-width:32em;margin:0 0 30px}
+.ins{display:flex;gap:18px;align-items:center}
+.ins .f{flex:1;max-width:420px;height:56px;display:flex;align-items:center;gap:12px;padding:0 18px;font:500 18px Rubik}
+.ins .f .c{width:14px;height:18px;background:var(--amber)}
+.hs{padding:26px 26px 22px}
+.hs h3{font:400 14px Silkscreen;color:var(--amber);text-align:center;margin:0 0 18px}
+.hs .row{display:grid;grid-template-columns:34px 1fr auto;gap:10px;padding:9px 0;font:400 13px Silkscreen;border-bottom:2px dashed var(--cons-2)}
+.hs .row span:first-child{color:var(--mut)}
+.hs .row b{font-weight:400;color:var(--amber)}
+.hs .knight{display:flex;justify-content:center;margin:-6px 0 18px}
+.levels{display:grid;grid-template-columns:repeat(3,1fr);gap:30px;padding:12px 0 40px}
+.lvl{padding:22px}
+.lvl .t{font:400 12px Silkscreen;color:var(--amber)}
+.lvl h3{font:400 15px/1.5 Silkscreen;margin:12px 0 10px}
+.lvl p{margin:0;color:var(--mut)}
+
+/* ESPERA */
+.w{display:grid;grid-template-columns:1fr 560px;gap:56px;padding:18px 0}
+.w h2{font:400 28px/1.5 Silkscreen;margin:18px 0 16px;text-shadow:4px 4px 0 #000}
+.load{margin:26px 0 12px;padding:10px}
+.load .bar{display:grid;grid-template-columns:repeat(20,1fr);gap:4px}
+.load .bar i{height:28px;background:var(--cons-2)}
+.load .bar i.on{background:var(--amber)}
+.load .bar i.half{background:linear-gradient(90deg,var(--amber) 50%,var(--cons-2) 50%)}
+.w .info{display:flex;justify-content:space-between;font:400 12px Silkscreen;color:var(--mut)}
+.w .info b{color:var(--amber);font-weight:400}
+.tips{margin-top:30px;padding:18px 20px;font-size:14px;color:var(--mut)}
+.tips b{display:block;font:400 12px Silkscreen;color:var(--amber);margin-bottom:8px}
+.arena{padding:18px}
+.arena .hud{display:flex;justify-content:space-between;font:400 13px Silkscreen;margin-bottom:12px}
+.arena .hud b{color:var(--amber);font-weight:400}
+.field{position:relative;height:540px;background:linear-gradient(180deg,#0e2a40,#0B1E2D);overflow:hidden;
+  background-image:linear-gradient(rgba(142,202,230,.07) 2px,transparent 2px),linear-gradient(90deg,rgba(142,202,230,.07) 2px,transparent 2px);background-size:40px 40px}
+.field .spr{position:absolute}
+.field .ground{position:absolute;left:0;right:0;bottom:0;height:24px;background:repeating-linear-gradient(90deg,var(--sq-d) 0 40px,var(--sq-l) 40px 80px)}
+.field .plus{position:absolute;font:400 12px Silkscreen;color:var(--amber)}
+.field .title{position:absolute;left:0;right:0;top:20px;text-align:center;font:400 16px Silkscreen;color:var(--txt);text-shadow:3px 3px 0 #000}
+.field .sub{position:absolute;left:0;right:0;top:52px;text-align:center;font-size:13px;color:var(--mut)}
+
+/* PERFIL */
+.pp{display:grid;grid-template-columns:360px 1fr;gap:40px;padding:14px 0 36px}
+.card{padding:26px;text-align:center}
+.card .portrait{width:180px;height:180px;margin:6px auto 18px;background:var(--night);display:grid;place-items:center;box-shadow:inset 0 0 0 4px var(--cons-2)}
+.card h2{font:700 24px Rubik;margin:0 0 8px}
+.card .cls{font:400 12px Silkscreen;color:var(--amber)}
+.card .meta{margin:14px 0 18px;color:var(--mut);font-size:14px}
+.stat{display:grid;grid-template-columns:96px 1fr 44px;gap:10px;align-items:center;margin:10px 0;text-align:left;font:400 12px Silkscreen}
+.stat .b{height:14px;background:var(--night);display:grid;grid-template-columns:repeat(10,1fr);gap:2px;padding:2px}
+.stat .b i{background:var(--amber)} .stat .b i.o{background:transparent}
+.stat .v{text-align:right}
+.ratings{display:grid;grid-template-columns:repeat(4,1fr);gap:24px}
+.rt{padding:18px 20px}
+.rt .k{display:flex;align-items:center;gap:8px;font:400 12px Silkscreen;color:var(--mut)}
+.rt .k i{color:var(--amber)}
+.rt .v{font:400 38px Silkscreen;margin:16px 0 12px;text-shadow:3px 3px 0 #000}
+.rt .d{font:400 12px Silkscreen}
+.up{color:var(--ok)} .dn{color:var(--orange)}
+.inv{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:28px}
+.inv .box{padding:20px 22px}
+.inv h3{font:400 12px Silkscreen;color:var(--amber);margin:0 0 14px}
+.item{display:grid;grid-template-columns:30px 1fr auto;gap:12px;align-items:center;padding:8px 0;border-bottom:2px dashed var(--cons-2)}
+.item .n{font:400 12px Silkscreen;color:var(--mut)}
+.item b{font-weight:500}
+.item small{color:var(--mut);margin-left:6px}
+.item .p{font:400 13px Silkscreen}
+.ach{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:28px}
+.ach div{padding:14px 16px;display:flex;align-items:center;gap:14px}
+.ach .em{width:40px;height:40px;display:grid;place-items:center;background:var(--night);color:var(--amber);font-size:20px}
+.ach b{display:block;font:400 14px Silkscreen;margin-bottom:4px}
+.ach span{font-size:12px;color:var(--mut)}
+
+/* REVIEW */
+.rv{display:grid;grid-template-columns:1fr 540px 1fr;gap:34px;padding:8px 0 30px}
+.fighter{padding:18px}
+.fighter .nm{font:400 12px Silkscreen;margin-bottom:6px}
+.fighter .rt2{font-size:13px;color:var(--mut)}
+.hp{margin:14px 0 6px;height:22px;background:var(--night);padding:3px;display:flex}
+.hp b{background:var(--amber)} .hp.op b{background:var(--ok)}
+.hpl{display:flex;justify-content:space-between;font:400 12px Silkscreen;color:var(--mut)}
+.hpl b{color:var(--txt);font-weight:400;font-size:13px}
+.clock{margin-top:14px;font:400 22px Silkscreen;padding:10px 12px;background:var(--night);text-align:center}
+.clock.on{background:var(--amber);color:var(--night)}
+.cnt{margin-top:18px;font:400 12px Silkscreen;line-height:2.4}
+.cnt div{display:flex;justify-content:space-between}
+.vs{display:flex;flex-direction:column;gap:14px}
+.vs .bd{box-shadow:0 0 0 4px var(--txt),8px 8px 0 4px rgba(0,0,0,.45)}
+.evh{height:20px;background:var(--night);display:grid;grid-template-columns:repeat(20,1fr);gap:2px;padding:3px;box-shadow:0 0 0 4px var(--cons-2)}
+.evh i{background:var(--sq-l)} .evh i.b{background:#000}
+.ctrl{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.ctrl button{height:46px;background:var(--cons);border:0;color:var(--txt);font-size:18px;box-shadow:0 5px 0 #071521}
+.ctrl button.on{background:var(--amber);color:var(--night);box-shadow:0 5px 0 #B07D00}
+.log{padding:16px 18px;font-size:14px}
+.log h4,.chartw h4{font:400 12px Silkscreen;color:var(--amber);margin:0 0 12px}
+.log .m{display:grid;grid-template-columns:34px 1fr 1fr;padding:7px 0;border-bottom:2px dashed var(--cons-2);font:500 15px Rubik}
+.log .m span:first-child{color:var(--mut)}
+.log .cur{background:var(--amber);color:var(--night);padding:0 6px;margin-left:-6px;justify-self:start}
+.log .bad{color:var(--orange)} .log .good{color:var(--ok)}
+.chartw{padding:16px 18px;margin-top:22px}
+.chartw .chart{height:110px}
+.msg{margin-top:22px;padding:14px 16px;font-size:14px}
+.msg b{font:400 12px Silkscreen;color:var(--amber);display:block;margin-bottom:8px}
+</style>
+</head>
+<body>
+
+<!-- ====================== HOME ====================== -->
+<section data-tela="home">
+  <div class="wrap">
+    <nav>
+      <div class="logo"><svg class="spr" data-spr="knight" data-scale="2"></svg>CHESSMETRICS</div>
+      <div class="links"><span class="on">START</span><span>PERFIL</span><span>ABERTURAS</span><span>REVIEW</span></div>
+      <div class="right">CRÉDITOS <b>∞</b></div>
+    </nav>
+    <div class="hero">
+      <div>
+        <span class="coin">▶ PLAYER 1, PRONTO?</span>
+        <h1>Seu xadrez tem <em>high score.</em> Bora ver?</h1>
+        <p class="lead">Digite seu usuário do Chess.com e ganhe a ficha completa: ratings, aberturas, táticas e a review de cada partida, lance a lance.</p>
+        <div class="ins"><div class="f pxbox">z0rnlucas<span class="c"></span></div><button class="btn">START <i data-i="arrowR"></i></button></div>
+        <p style="margin-top:22px;font-size:14px;color:var(--mut)">2º jogador? <u>Revisar partida por PGN</u></p>
+      </div>
+      <div class="hs pxbox amb">
+        <div class="knight"><svg class="spr" data-spr="knight" data-scale="9"></svg></div>
+        <h3>HIGH SCORES</h3>
+        <div class="row"><span>1ST</span>TÁTICAS<b>1644</b></div>
+        <div class="row"><span>2ND</span>RÁPIDAS<b>1268</b></div>
+        <div class="row"><span>3RD</span>BLITZ<b>1061</b></div>
+        <div class="row"><span>4TH</span>BULLET<b>0978</b></div>
+        <div class="row" style="border:0"><span>5TH</span>PUZZLE RUSH<b>0023</b></div>
+      </div>
+    </div>
+    <div class="levels">
+      <div class="lvl pxbox"><span class="t">FASE 1</span><h3>Placar</h3><p>Ratings por modalidade e quanto você subiu (ou caiu) no mês.</p></div>
+      <div class="lvl pxbox"><span class="t">FASE 2</span><h3>Arsenal</h3><p>Suas aberturas e defesas, com taxa de vitória de cada golpe.</p></div>
+      <div class="lvl pxbox"><span class="t">FASE 3</span><h3>Replay</h3><p>Stockfish aponta onde a barra de vida despencou.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== ESPERA ====================== -->
+<section data-tela="espera">
+  <div class="wrap">
+    <nav><div class="logo"><svg class="spr" data-spr="knight" data-scale="2"></svg>CHESSMETRICS</div><div class="right">P1 · <b>Z0RNLUCAS</b></div></nav>
+    <div class="w">
+      <div>
+        <span class="coin">NOW LOADING…</span>
+        <h2>Carregando 40 meses de partidas.</h2>
+        <p class="lead" style="margin:0">Só na primeira vez, leva ~2 minutos. Enquanto isso, salve o rei da chuva de peões.</p>
+        <div class="load pxbox"><div class="bar"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="half"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="info"><span>MÊS <b>14</b>/40</span><span><b>35%</b></span><span>~2 MIN</span></div>
+        <div class="tips pxbox"><b>DICA</b>Quem perde muito no bullet costuma perder no relógio, não no tabuleiro. Seu perfil vai mostrar isso.</div>
+      </div>
+      <div class="arena pxbox amb">
+        <div class="hud"><span>SCORE <b>01240</b></span><span>VIDAS <b>♥♥♡</b></span><span>NÍVEL <b>3</b></span></div>
+        <div class="field">
+          <div class="title">CHUVA DE PEÕES</div>
+          <div class="sub">← → para mover o rei · pegue os peões dourados</div>
+          <svg class="spr" data-spr="pawn" data-c="gold" data-scale="4" style="left:90px;top:120px"></svg>
+          <svg class="spr" data-spr="pawn" data-c="dark" data-scale="4" style="left:230px;top:200px"></svg>
+          <svg class="spr" data-spr="pawn" data-c="gold" data-scale="4" style="left:400px;top:150px"></svg>
+          <svg class="spr" data-spr="pawn" data-c="dark" data-scale="4" style="left:330px;top:330px"></svg>
+          <svg class="spr" data-spr="pawn" data-c="gold" data-scale="4" style="left:150px;top:300px"></svg>
+          <span class="plus" style="left:250px;top:395px">+100</span>
+          <svg class="spr" data-spr="king" data-scale="5" style="left:230px;top:430px"></svg>
+          <div class="ground"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== PERFIL ====================== -->
+<section data-tela="perfil">
+  <div class="wrap">
+    <nav>
+      <div class="logo"><svg class="spr" data-spr="knight" data-scale="2"></svg>CHESSMETRICS</div>
+      <div class="links"><span>START</span><span class="on">PERFIL</span><span>ABERTURAS</span><span>REVIEW</span></div>
+      <div class="right">SAVE <b>18:20</b></div>
+    </nav>
+    <div class="pp">
+      <div class="card pxbox amb">
+        <div class="portrait"><svg class="spr" data-spr="knight" data-scale="8"></svg></div>
+        <h2>z0rnlucas</h2>
+        <div class="cls">CLASSE: CAVALEIRO</div>
+        <div class="meta">Brasil · desde 2023 · 2.888 partidas</div>
+        <div class="stat"><span>VITÓRIAS</span><div class="b"><i></i><i></i><i></i><i></i><i></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i></div><span class="v">48%</span></div>
+        <div class="stat"><span>TÁTICA</span><div class="b"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="o"></i><i class="o"></i><i class="o"></i></div><span class="v">1644</span></div>
+        <div class="stat"><span>VELOCID.</span><div class="b"><i></i><i></i><i></i><i></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i></div><span class="v">978</span></div>
+        <button class="btn" style="margin-top:18px;width:100%;justify-content:center">SYNC <i data-i="clock"></i></button>
+      </div>
+      <div>
+        <div class="ratings">
+          <div class="rt pxbox"><div class="k"><i data-i="clock"></i>RÁPIDAS</div><div class="v">1268</div><div class="d up">▲ +42 / 30D</div></div>
+          <div class="rt pxbox"><div class="k"><i data-i="bolt"></i>BLITZ</div><div class="v">1061</div><div class="d up">▲ +18 / 30D</div></div>
+          <div class="rt pxbox"><div class="k"><i data-i="flame"></i>BULLET</div><div class="v">978</div><div class="d dn">▼ −23 / 30D</div></div>
+          <div class="rt pxbox"><div class="k"><i data-i="board"></i>DIÁRIAS</div><div class="v" style="color:var(--mut)">941</div><div class="d" style="color:var(--mut)">— PAUSADO</div></div>
+        </div>
+        <div class="inv">
+          <div class="box pxbox"><h3>ARSENAL · BRANCAS</h3>
+            <div class="item"><span class="n">01</span><div><b>Italiana</b><small>428</small></div><span class="p up">53,7%</span></div>
+            <div class="item"><span class="n">02</span><div><b>Peão da Dama</b><small>151</small></div><span class="p">48,3%</span></div>
+            <div class="item"><span class="n">03</span><div><b>Peão do Rei</b><small>136</small></div><span class="p up">51,5%</span></div>
+            <div class="item" style="border:0"><span class="n">04</span><div><b>Gambito da Dama</b><small>98</small></div><span class="p">48,0%</span></div>
+          </div>
+          <div class="box pxbox"><h3>ESCUDOS · PRETAS</h3>
+            <div class="item"><span class="n">01</span><div><b>Philidor</b><small>127</small></div><span class="p up">55,9%</span></div>
+            <div class="item"><span class="n">02</span><div><b>Moderna</b><small>85</small></div><span class="p dn">43,5%</span></div>
+            <div class="item"><span class="n">03</span><div><b>Caro-Kann</b><small>82</small></div><span class="p">45,1%</span></div>
+            <div class="item" style="border:0"><span class="n">04</span><div><b>Siciliana</b><small>64</small></div><span class="p">46,9%</span></div>
+          </div>
+        </div>
+        <div class="ach">
+          <div class="pxbox"><span class="em"><i data-i="trophy"></i></span><div><b>1512</b><span>vitória vs tm_alves</span></div></div>
+          <div class="pxbox"><span class="em"><i data-i="trophy"></i></span><div><b>1398</b><span>vitória vs ka_horvat</span></div></div>
+          <div class="pxbox"><span class="em"><i data-i="puzzle"></i></span><div><b>23</b><span>recorde Puzzle Rush</span></div></div>
+          <div class="pxbox"><span class="em"><i data-i="flame"></i></span><div><b>7</b><span>vitórias seguidas</span></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== REVIEW ====================== -->
+<section data-tela="review">
+  <div class="wrap">
+    <nav>
+      <div class="logo"><svg class="spr" data-spr="knight" data-scale="2"></svg>CHESSMETRICS</div>
+      <div class="links"><span>START</span><span>PERFIL</span><span>ABERTURAS</span><span class="on">REVIEW</span></div>
+      <div class="right"><i data-i="gear"></i> CPU <b>SF19</b> LV18</div>
+    </nav>
+    <div class="rv">
+      <div>
+        <div class="fighter pxbox amb">
+          <div class="nm">P1 · z0rnlucas</div><div class="rt2">brancas · 1.268</div>
+          <div class="hp"><b style="width:86%"></b></div>
+          <div class="hpl"><span>PRECISÃO</span><b>86,4</b></div>
+          <div class="clock on">05:38</div>
+          <div class="cnt"><div><span>!! BRILHANTE</span><span>1</span></div><div><span class="up">!  ÓTIMO</span><span>3</span></div><div><span>?! IMPRECISÃO</span><span>2</span></div><div><span class="dn">?  ERRO</span><span>0</span></div></div>
+        </div>
+        <div class="chartw pxbox"><h4>BARRA DE VANTAGEM</h4><div class="chart" data-eval="11"></div></div>
+      </div>
+      <div class="vs">
+        <div class="bd" data-board="" data-opts='{"last":["c4","f7"],"hl":["f7"]}'></div>
+        <div class="evh"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i></div>
+        <div class="ctrl"><button><i data-i="first"></i></button><button><i data-i="prev"></i></button><button class="on"><i data-i="next"></i></button><button><i data-i="last"></i></button><button><i data-i="flip"></i></button></div>
+      </div>
+      <div>
+        <div class="fighter pxbox">
+          <div class="nm">P2 · kristof_93</div><div class="rt2">pretas · 1.249</div>
+          <div class="hp op"><b style="width:71%"></b></div>
+          <div class="hpl"><span>PRECISÃO</span><b>71,2</b></div>
+          <div class="clock">04:12</div>
+        </div>
+        <div class="log pxbox" style="margin-top:22px"><h4>REPLAY · ITALIANA</h4>
+          <div class="m"><span>6</span><span>O-O</span><span>O-O</span></div>
+          <div class="m"><span>7</span><span class="cur">Te1</span><span>a6</span></div>
+          <div class="m"><span>8</span><span>Bb3</span><span class="bad">Ba7?!</span></div>
+          <div class="m"><span>9</span><span>h3</span><span>Ce7</span></div>
+          <div class="m"><span>10</span><span class="good">d4!</span><span>Cg6</span></div>
+          <div class="m" style="border:0"><span>11</span><span>Cbd2</span><span class="bad">c6?</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script src="assets/proto.js"></script>
+<script>
+/* Sprites em pixel art desenhados para este protótipo (arte própria). Cada letra é um pixel. */
+const SPR={
+  knight:["....XXX.....","...XXXXX....","..XXOXXXX...",".XXXXXXXXX..","XXXXXXXXXX..","XXX..XXXXX..","....XXXXXX..","...XXXXXXX..","..XXXXXXXX..","..XXXXXXXX..",".XXXXXXXXXX.","XXXXXXXXXXXX"],
+  pawn:["...XX...","..XXXX..","..XXXX..","...XX...","..XXXX..",".XXXXXX.","XXXXXXXX"],
+  king:["....X....","...XXX...","....X....","..XXXXX..",".XXOXOXX.","..XXXXX..","..XXXXX..",".XXXXXXX.","XXXXXXXXX"]
+};
+const PAL={def:{X:"#FFB703",O:"#0B1E2D"},gold:{X:"#FFB703"},dark:{X:"#7FA3BF"},king:{X:"#E8F1F8",O:"#0B1E2D"}};
+document.addEventListener("DOMContentLoaded",()=>{
+  document.querySelectorAll("svg[data-spr]").forEach(s=>{
+    const m=SPR[s.dataset.spr], k=+s.dataset.scale||4, pal=PAL[s.dataset.c||(s.dataset.spr==="king"?"king":"def")];
+    const w=m[0].length, h=m.length; let r="";
+    m.forEach((row,y)=>[...row].forEach((ch,x)=>{ if(pal[ch]) r+=`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${pal[ch]}"/>`; }));
+    s.setAttribute("viewBox",`0 0 ${w} ${h}`); s.setAttribute("width",w*k); s.setAttribute("height",h*k); s.innerHTML=r;
+  });
+});
+</script>
+</body>
+</html>

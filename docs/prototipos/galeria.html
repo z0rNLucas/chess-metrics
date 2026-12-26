@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>ChessMetrics · galeria dos 5 protótipos</title>
+<style>
+body{margin:0;background:#1b1b1d;color:#eee;font:15px/1.5 system-ui,sans-serif}
+header{padding:28px 40px 8px}
+h1{margin:0 0 4px;font-size:24px}
+header p{margin:0;color:#aaa}
+section{padding:22px 40px 10px;border-top:1px solid #333}
+h2{margin:0 0 4px;font-size:20px}
+h2 a{color:#9cf;font-size:13px;font-weight:400;margin-left:10px}
+.idea{color:#bbb;margin:0 0 14px}
+.row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+figure{margin:0}
+figure a{display:block;aspect-ratio:1440/900;overflow:hidden;border:1px solid #333;border-radius:6px;background:#000}
+figure img{width:100%;display:block}
+figcaption{font-size:12px;color:#999;margin-top:6px;text-transform:uppercase;letter-spacing:.08em}
+</style>
+</head>
+<body>
+<header><h1>ChessMetrics · 5 protótipos</h1><p>Clique numa imagem para ver em tamanho real. Dados de exemplo, apenas ilustrativos. Detalhes em README.md.</p></header>
+<main id="g"></main>
+<script>
+const C=[["p1-sumula","1 · Súmula","Caderno de súmulas de torneio: papel, tinta e caneta vermelha."],
+["p2-salao","2 · Salão","Clube de xadrez à noite: feltro verde, latão e luz de abajur."],
+["p3-telemetria","3 · Telemetria","Painel brutalista: grade visível, números grandes e verde-lima."],
+["p4-bauhaus","4 · Bauhaus","Jogo desmontado em formas primárias, papel claro e cobalto."],
+["p5-arcade","5 · Arcade","Fliperama 8-bit: high scores, barras de vida e pixel art."]];
+const T=["home","espera","perfil","review"];
+const g=document.getElementById("g");
+C.forEach(([id,name,idea])=>{
+  const s=document.createElement("section");
+  const h=document.createElement("h2"); h.textContent=name;
+  const a=document.createElement("a"); a.href=id+".html#home"; a.textContent="abrir HTML"; h.appendChild(a);
+  const p=document.createElement("p"); p.className="idea"; p.textContent=idea;
+  const r=document.createElement("div"); r.className="row";
+  T.forEach(t=>{const f=document.createElement("figure"),l=document.createElement("a"),i=document.createElement("img"),c=document.createElement("figcaption");
+    l.href=i.src="png/"+id+"-"+t+".png"; i.alt=name+" · "+t; c.textContent=t; l.appendChild(i); f.append(l,c); r.appendChild(f);});
+  s.append(h,p,r); g.appendChild(s);
+});
+</script>
+</body>
+</html>

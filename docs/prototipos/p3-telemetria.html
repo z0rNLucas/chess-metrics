@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Protótipo 3 · Telemetria</title>
+<!-- Fontes: Google Fonts (SIL Open Font License 1.1) -->
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin="anonymous">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;500;700&family=JetBrains+Mono:wght@400;600;800&display=swap" rel="stylesheet" crossorigin="anonymous">
+<link rel="stylesheet" href="assets/proto.css">
+<style>
+/* Conceito 3 · Telemetria: painel de corrida, brutalista. 60 grafite · 30 chumbo · 10 lima */
+:root{
+  --base:#111111;   /* 60 */
+  --surf:#1E1E1E;   /* 30 */
+  --line:#2E2E2E;
+  --lime:#D4FF3A;   /* 10 */
+  --txt:#F2F2EE; --mut:#8A8A85; --neg:#FF6B57;
+  --sq-l:#CFCFC7; --sq-d:#55554F; --sq-last:rgba(212,255,58,.55); --sq-hl:rgba(255,107,87,.6);
+  --ev-w:#2a2a2a; --ev-b:#111; --ev-area:rgba(212,255,58,.18); --ev-line:#D4FF3A; --ev-dot:#D4FF3A; --ev-dot-ring:#111; --ev-mid:rgba(255,255,255,.25);
+  --ic-w:2; --ic-cap:square; --ic-join:miter; --dot:rgba(212,255,58,.9);
+}
+body{background:var(--base);color:var(--txt);font:400 14px/1.5 Archivo,sans-serif;min-height:100vh;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:120px 120px;background-position:-1px -1px}
+.mono{font-family:"JetBrains Mono",monospace}
+.disp{font-family:"Archivo Black",sans-serif;text-transform:uppercase;letter-spacing:-.02em}
+.top{display:flex;align-items:stretch;height:56px;border-bottom:2px solid var(--txt);background:var(--base)}
+.top>*{display:flex;align-items:center;padding:0 22px;border-right:1px solid var(--line)}
+.logo{font:400 20px "Archivo Black";letter-spacing:-.02em;gap:10px}
+.logo b{display:inline-block;width:16px;height:16px;background:var(--lime)}
+.top .tab{font:600 12px "JetBrains Mono";text-transform:uppercase;color:var(--mut)}
+.top .tab.on{color:#111;background:var(--lime)}
+.top .sp{flex:1;border-right:1px solid var(--line)}
+.top .st{font:400 12px "JetBrains Mono";color:var(--mut);gap:8px}
+.top .st em{font-style:normal;color:var(--lime)}
+.lbl{font:600 11px "JetBrains Mono";letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.lbl b{color:var(--lime);font-weight:600}
+.box{background:var(--surf);border:1px solid var(--line)}
+.btn{display:inline-flex;align-items:center;gap:12px;height:56px;padding:0 26px;background:var(--lime);color:#111;border:0;font:800 14px "JetBrains Mono";text-transform:uppercase}
+.up{color:var(--lime)} .dn{color:var(--neg)}
+
+/* HOME */
+.h-grid{display:grid;grid-template-columns:repeat(12,1fr);border-bottom:1px solid var(--line)}
+.h-title{grid-column:1/9;padding:46px 40px 34px;border-right:1px solid var(--line)}
+.h-title h1{font:400 108px/.9 "Archivo Black";text-transform:uppercase;letter-spacing:-.045em;margin:16px 0 26px}
+.h-title h1 span{display:inline-block;background:var(--lime);color:#111;padding:6px 12px 0;margin:4px 0 4px -4px;line-height:.9}
+.h-title p{max-width:36em;font-size:17px;color:var(--mut);margin:0 0 30px}
+.inp{display:flex;max-width:620px;border:2px solid var(--txt)}
+.inp label{flex:1;display:flex;align-items:center;gap:12px;padding:0 18px;font:500 18px "JetBrains Mono"}
+.inp label .p{color:var(--lime)}
+.inp label .c{width:10px;height:22px;background:var(--lime)}
+.h-side{grid-column:9/13;display:flex;flex-direction:column}
+.h-side .cell{padding:22px 26px;border-bottom:1px solid var(--line)}
+.big{font:400 62px/1 "Archivo Black";letter-spacing:-.03em}
+.h-side .bd{width:220px;margin-top:12px;outline:2px solid var(--txt)}
+.ticker{display:flex;border-bottom:2px solid var(--txt);font:500 13px "JetBrains Mono";white-space:nowrap;overflow:hidden;background:var(--surf)}
+.ticker span{padding:12px 22px;border-right:1px solid var(--line)}
+.ticker span b{color:var(--lime);font-weight:600}
+.h-feats{display:grid;grid-template-columns:repeat(4,1fr)}
+.h-feats div{padding:22px 26px;border-right:1px solid var(--line)}
+.h-feats i{font-size:22px;color:var(--lime)}
+.h-feats h3{font:400 20px "Archivo Black";text-transform:uppercase;margin:10px 0 4px;letter-spacing:-.01em}
+.h-feats p{margin:0;color:var(--mut)}
+
+/* ESPERA */
+.w-grid{display:grid;grid-template-columns:1fr 560px;min-height:844px}
+.w-left{padding:40px;border-right:1px solid var(--line);display:flex;flex-direction:column}
+.pct{font:400 220px/.8 "Archivo Black";letter-spacing:-.06em;margin:24px 0 10px}
+.pct sup{font-size:70px;color:var(--lime);vertical-align:top}
+.segs{display:grid;grid-template-columns:repeat(40,1fr);gap:3px;margin:20px 0 8px}
+.segs i{height:34px;background:var(--surf);border:1px solid var(--line)}
+.segs i.on{background:var(--lime);border-color:var(--lime)}
+.segs i.now{background:repeating-linear-gradient(45deg,var(--lime) 0 3px,transparent 3px 7px);border-color:var(--lime)}
+.log{margin-top:auto;font:400 13px/1.9 "JetBrains Mono";color:var(--mut);border-top:1px solid var(--line);padding-top:16px}
+.log b{color:var(--txt);font-weight:600} .log em{font-style:normal;color:var(--lime)}
+.w-right{padding:34px 40px;background:var(--surf)}
+.w-right h2{font:400 44px/.95 "Archivo Black";text-transform:uppercase;letter-spacing:-.03em;margin:10px 0 10px}
+.w-right p{color:var(--mut);margin:0 0 20px}
+.kb{outline:2px solid var(--txt)}
+.kb .pb-sq.tgt{box-shadow:inset 0 0 0 4px var(--lime),inset 0 0 0 999px rgba(212,255,58,.25)}
+.kb .pb-sq.tgt::after{content:"ALVO";font:800 9px "JetBrains Mono";color:#111;background:var(--lime);padding:1px 3px;position:absolute;top:3px;left:3px}
+.kstats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:18px;border:1px solid var(--line)}
+.kstats div{padding:12px 14px;border-right:1px solid var(--line)}
+.kstats div:last-child{border-right:0}
+.kstats b{display:block;font:400 30px "Archivo Black"}
+
+/* PERFIL */
+.p-head{display:grid;grid-template-columns:auto 1fr auto;gap:28px;align-items:end;padding:34px 40px 26px;border-bottom:2px solid var(--txt)}
+.p-av{width:96px;height:96px;background:var(--lime);color:#111;display:grid;place-items:center;font:400 60px "Archivo Black"}
+.p-head h2{font:400 86px/.85 "Archivo Black";letter-spacing:-.04em;margin:8px 0 0;text-transform:uppercase}
+.p-meta{display:flex;gap:0;font:500 13px "JetBrains Mono";margin-top:14px}
+.p-meta span{padding:4px 12px;border:1px solid var(--line);margin-right:-1px}
+.rgrid{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line)}
+.rgrid>div{padding:22px 26px 20px;border-right:1px solid var(--line)}
+.rgrid .big{font-size:72px;margin:8px 0 6px}
+.rgrid .d{font:600 13px "JetBrains Mono"}
+.p-body{display:grid;grid-template-columns:1.25fr 1fr 1fr}
+.p-body>div{padding:22px 26px;border-right:1px solid var(--line)}
+.hm{display:grid;grid-template-rows:repeat(7,13px);grid-auto-flow:column;grid-auto-columns:13px;gap:3px;margin:14px 0 10px}
+.hm i{background:var(--surf)}
+.hm i.a{background:rgba(212,255,58,.25)} .hm i.b{background:rgba(212,255,58,.5)} .hm i.c{background:rgba(212,255,58,.8)} .hm i.d{background:var(--lime)}
+.tbl{width:100%;border-collapse:collapse;font:500 13px "JetBrains Mono";margin-top:12px}
+.tbl th{font-weight:600;font-size:10px;color:var(--mut);text-align:left;padding:6px 0;border-bottom:1px solid var(--txt);text-transform:uppercase}
+.tbl td{padding:9px 0;border-bottom:1px solid var(--line)}
+.tbl td:first-child{font-family:Archivo;font-weight:700;font-size:14px}
+.tbl .r{text-align:right}
+.meter{display:inline-block;width:64px;height:8px;background:var(--line);vertical-align:middle;margin-right:8px;position:relative}
+.meter b{position:absolute;inset:0 auto 0 0;background:var(--lime)}
+.pills{display:grid;grid-template-columns:1fr 1fr;gap:0;margin-top:16px;border:1px solid var(--line)}
+.pills div{padding:12px 16px;border-right:1px solid var(--line)}
+.pills b{display:block;font:400 38px "Archivo Black"}
+
+/* REVIEW */
+.r-grid{display:grid;grid-template-columns:620px 1fr;min-height:844px}
+.r-board{padding:22px 30px;border-right:1px solid var(--line)}
+.pl{display:flex;align-items:center;gap:10px;font:500 13px "JetBrains Mono";height:40px}
+.pl b{font:400 16px "Archivo Black";text-transform:uppercase}
+.pl .t{margin-left:auto;font:800 20px "JetBrains Mono";padding:3px 12px;border:2px solid var(--txt)}
+.pl .t.on{background:var(--lime);color:#111;border-color:var(--lime)}
+.r-b{outline:2px solid var(--txt);margin:8px 0}
+.evh{height:14px;background:#2a2a2a;position:relative;margin:10px 0 4px;border:1px solid var(--line)}
+.evh b{position:absolute;left:0;top:0;bottom:0;width:54%;background:var(--txt)}
+.evh span{position:absolute;left:54%;top:-22px;transform:translateX(-50%);font:800 11px "JetBrains Mono";color:var(--lime)}
+.ctr{display:grid;grid-template-columns:repeat(5,1fr);margin-top:10px;border:1px solid var(--line)}
+.ctr button{height:42px;background:transparent;border:0;border-right:1px solid var(--line);color:var(--txt);font-size:18px}
+.ctr button:last-child{border-right:0}
+.r-data{display:grid;grid-template-rows:auto auto 1fr}
+.r-kpi{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line)}
+.r-kpi>div{padding:18px 22px;border-right:1px solid var(--line)}
+.r-kpi .big{font-size:50px;margin-top:6px}
+.r-chart{padding:18px 22px;border-bottom:1px solid var(--line)}
+.r-chart .chart{height:150px;margin-top:10px;border:1px solid var(--line)}
+.r-moves{padding:14px 22px}
+.mv{width:100%;border-collapse:collapse;font:500 13px "JetBrains Mono"}
+.mv th{font-size:10px;color:var(--mut);text-align:left;padding:5px 8px;border-bottom:1px solid var(--txt);text-transform:uppercase}
+.mv td{padding:7px 8px;border-bottom:1px solid var(--line)}
+.mv tr.cur td{background:var(--lime);color:#111;font-weight:800}
+.mv .tag{display:inline-block;padding:0 6px;font-weight:800;font-size:11px}
+.mv .tag.i{border:1px solid var(--mut);color:var(--txt)} .mv .tag.e{background:var(--neg);color:#111} .mv .tag.g{background:var(--txt);color:#111}
+.mv .bar{display:inline-block;height:8px;background:var(--lime);vertical-align:middle}
+.mv .bar.n{background:var(--neg)}
+</style>
+</head>
+<body>
+
+<!-- ====================== HOME ====================== -->
+<section data-tela="home">
+  <div class="top"><div class="logo"><b></b>CHESSMETRICS</div><div class="tab on">00 Início</div><div class="tab">01 Perfil</div><div class="tab">02 Aberturas</div><div class="tab">03 Review</div><div class="sp"></div><div class="st">API <em>● online</em></div></div>
+  <div class="h-grid">
+    <div class="h-title">
+      <span class="lbl">// telemetria de partidas · <b>chess.com</b></span>
+      <h1>Seu xadrez<br>em <span>números</span><br>crus.</h1>
+      <p>Cada partida vira dado: rating, aberturas, tempo por lance, erros por fase. Sem enfeite, sem achismo.</p>
+      <div class="inp"><label><span class="p">&gt;</span>z0rnlucas<span class="c"></span></label><button class="btn">Rodar <i data-i="arrowR"></i></button></div>
+    </div>
+    <div class="h-side">
+      <div class="cell"><span class="lbl">Partidas indexadas</span><div class="big">2.888</div></div>
+      <div class="cell"><span class="lbl">Taxa de vitória</span><div class="big up">48,2<span style="font-size:30px">%</span></div></div>
+      <div class="cell"><span class="lbl">Posição da última partida</span><div class="bd" data-board="" data-opts='{"coords":false,"last":["c4","f7"]}'></div></div>
+    </div>
+  </div>
+  <div class="ticker"><span>RÁPIDAS <b>1.268 ▲42</b></span><span>BLITZ <b>1.061 ▲18</b></span><span>BULLET 978 <b style="color:var(--neg)">▼23</b></span><span>ITALIANA <b>53,7%</b></span><span>PHILIDOR <b>55,9%</b></span><span>TÁTICAS <b>1.644</b></span><span>PUZZLE RUSH <b>23</b></span><span>MELHOR VITÓRIA <b>1.512</b></span></div>
+  <div class="h-feats">
+    <div><i data-i="chart"></i><h3>Séries</h3><p>Rating dia a dia, por modalidade.</p></div>
+    <div><i data-i="book"></i><h3>Repertório</h3><p>Aberturas por uso e aproveitamento.</p></div>
+    <div><i data-i="clock"></i><h3>Relógio</h3><p>Onde você queima tempo e perde.</p></div>
+    <div><i data-i="target"></i><h3>Motor</h3><p>Stockfish local, lance a lance.</p></div>
+  </div>
+</section>
+
+<!-- ====================== ESPERA ====================== -->
+<section data-tela="espera">
+  <div class="top"><div class="logo"><b></b>CHESSMETRICS</div><div class="tab on">Sincronizando</div><div class="sp"></div><div class="st">z0rnlucas · <em>1ª carga</em></div></div>
+  <div class="w-grid">
+    <div class="w-left">
+      <span class="lbl">// baixando arquivo mensal · só na primeira vez</span>
+      <div class="pct">35<sup>%</sup></div>
+      <div style="font:400 30px/1.1 'Archivo Black';text-transform:uppercase;letter-spacing:-.02em;max-width:16em">14 de 40 meses. Faltam ~2 minutos.</div>
+      <div class="segs"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="now"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div style="display:flex;justify-content:space-between" class="lbl"><span>2023/01</span><span>2026/04</span></div>
+      <div class="log">
+        <div><em>OK</em>  2023/12  <b>112</b> partidas  · 0,8 s</div>
+        <div><em>OK</em>  2024/01  <b>87</b> partidas   · 0,6 s</div>
+        <div><em>OK</em>  2024/02  <b>131</b> partidas  · 0,9 s</div>
+        <div><em>&gt;&gt;</em>  2024/03  baixando<span class="up">_</span></div>
+      </div>
+    </div>
+    <div class="w-right">
+      <span class="lbl">// passatempo</span>
+      <h2>Rota do<br>cavalo</h2>
+      <p>Leve o cavalo até a casa ALVO com o menor número de saltos. Pontos verdes = saltos possíveis.</p>
+      <div class="kb" id="kb" data-board="8/8/8/8/8/8/8/1N6" data-opts='{"coords":true,"dot":["a3","c3","d2"]}'></div>
+      <div class="kstats"><div><span class="lbl">Saltos</span><b>0/4</b></div><div><span class="lbl">Rodada</span><b>06</b></div><div><span class="lbl">Recorde</span><b class="up">12</b></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== PERFIL ====================== -->
+<section data-tela="perfil">
+  <div class="top"><div class="logo"><b></b>CHESSMETRICS</div><div class="tab">00 Início</div><div class="tab on">01 Perfil</div><div class="tab">02 Aberturas</div><div class="tab">03 Review</div><div class="sp"></div><div class="st">sync <em>18:20</em></div></div>
+  <div class="p-head">
+    <div class="p-av">Z</div>
+    <div>
+      <span class="lbl">// jogador</span>
+      <h2>z0rnlucas</h2>
+      <div class="p-meta"><span>BR</span><span>desde 2023</span><span>2.888 partidas</span><span class="up">48,2% V</span></div>
+    </div>
+    <button class="btn">Sincronizar <i data-i="clock"></i></button>
+  </div>
+  <div class="rgrid">
+    <div><span class="lbl"><i data-i="clock"></i> Rápidas</span><div class="big">1.268</div><span class="d up">+42 / 30d</span></div>
+    <div><span class="lbl"><i data-i="bolt"></i> Blitz</span><div class="big">1.061</div><span class="d up">+18 / 30d</span></div>
+    <div><span class="lbl"><i data-i="flame"></i> Bullet</span><div class="big">978</div><span class="d dn">−23 / 30d</span></div>
+    <div><span class="lbl"><i data-i="board"></i> Diárias</span><div class="big" style="color:var(--mut)">941</div><span class="d" style="color:var(--mut)">sem jogos / 30d</span></div>
+  </div>
+  <div class="p-body">
+    <div>
+      <span class="lbl">// atividade · últimas 26 semanas</span>
+      <div class="hm" id="hm"></div>
+      <div class="lbl" style="display:flex;gap:6px;align-items:center">menos <i style="width:12px;height:12px;background:var(--surf);display:inline-block"></i><i style="width:12px;height:12px;background:rgba(212,255,58,.25);display:inline-block"></i><i style="width:12px;height:12px;background:rgba(212,255,58,.5);display:inline-block"></i><i style="width:12px;height:12px;background:rgba(212,255,58,.8);display:inline-block"></i><i style="width:12px;height:12px;background:var(--lime);display:inline-block"></i> mais</div>
+      <div class="pills"><div><span class="lbl">Táticas</span><b>1.644</b></div><div><span class="lbl">Puzzle Rush</span><b>23</b></div></div>
+      <table class="tbl" style="margin-top:18px"><tr><th>Melhor vitória</th><th>Modo</th><th class="r">Rating</th></tr>
+        <tr><td>tm_alves</td><td>rápida</td><td class="r up">1.512</td></tr>
+        <tr><td>ka_horvat</td><td>blitz</td><td class="r">1.398</td></tr>
+        <tr><td>pedro_g</td><td>rápida</td><td class="r">1.377</td></tr></table>
+    </div>
+    <div>
+      <span class="lbl">// brancas · aberturas</span>
+      <table class="tbl"><tr><th>Abertura</th><th class="r">N</th><th class="r">Aprov.</th></tr>
+        <tr><td>Italiana</td><td class="r">428</td><td class="r"><span class="meter"><b style="width:54%"></b></span>53,7</td></tr>
+        <tr><td>Peão da Dama</td><td class="r">151</td><td class="r"><span class="meter"><b style="width:48%"></b></span>48,3</td></tr>
+        <tr><td>Peão do Rei</td><td class="r">136</td><td class="r"><span class="meter"><b style="width:52%"></b></span>51,5</td></tr>
+        <tr><td>Gambito da Dama</td><td class="r">98</td><td class="r"><span class="meter"><b style="width:48%"></b></span>48,0</td></tr>
+        <tr><td>Inglesa</td><td class="r">41</td><td class="r"><span class="meter"><b style="width:44%"></b></span>43,9</td></tr></table>
+    </div>
+    <div>
+      <span class="lbl">// pretas · defesas</span>
+      <table class="tbl"><tr><th>Defesa</th><th class="r">N</th><th class="r">Aprov.</th></tr>
+        <tr><td>Philidor</td><td class="r">127</td><td class="r"><span class="meter"><b style="width:56%"></b></span>55,9</td></tr>
+        <tr><td>Moderna</td><td class="r">85</td><td class="r"><span class="meter"><b style="width:43%;background:var(--neg)"></b></span>43,5</td></tr>
+        <tr><td>Caro-Kann</td><td class="r">82</td><td class="r"><span class="meter"><b style="width:45%"></b></span>45,1</td></tr>
+        <tr><td>Siciliana</td><td class="r">64</td><td class="r"><span class="meter"><b style="width:47%"></b></span>46,9</td></tr>
+        <tr><td>Francesa</td><td class="r">39</td><td class="r"><span class="meter"><b style="width:51%"></b></span>51,3</td></tr></table>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== REVIEW ====================== -->
+<section data-tela="review">
+  <div class="top"><div class="logo"><b></b>CHESSMETRICS</div><div class="tab">00 Início</div><div class="tab">01 Perfil</div><div class="tab">02 Aberturas</div><div class="tab on">03 Review</div><div class="sp"></div><div class="st"><i data-i="gear"></i> SF19 · d18 · <em>2 threads</em></div></div>
+  <div class="r-grid">
+    <div class="r-board">
+      <div class="pl"><b>kristof_93</b> 1.249 <span class="t">4:12</span></div>
+      <div class="r-b" data-board="" data-opts='{"last":["c4","f7"],"hl":["f7"]}'></div>
+      <div class="pl"><b>z0rnlucas</b> 1.268 <span class="t on">5:38</span></div>
+      <div class="evh"><b></b><span>+0,4</span></div>
+      <div class="ctr"><button><i data-i="first"></i></button><button><i data-i="prev"></i></button><button><i data-i="next"></i></button><button><i data-i="last"></i></button><button><i data-i="flip"></i></button></div>
+    </div>
+    <div class="r-data">
+      <div class="r-kpi">
+        <div><span class="lbl">Precisão · você</span><div class="big up">86,4</div></div>
+        <div><span class="lbl">Precisão · oponente</span><div class="big">71,2</div></div>
+        <div><span class="lbl">Erros · você</span><div class="big">0</div></div>
+        <div><span class="lbl">Abertura</span><div style="font:400 20px/1.1 'Archivo Black';text-transform:uppercase;margin-top:8px">Italiana<br><span style="color:var(--mut)">Pianissimo</span></div></div>
+      </div>
+      <div class="r-chart"><span class="lbl">// avaliação por lance · <b>linha = vantagem das brancas</b></span><div class="chart" data-eval="11"></div></div>
+      <div class="r-moves">
+        <table class="mv">
+          <tr><th>#</th><th>Brancas</th><th>Pretas</th><th>Δ aval.</th><th>Tempo</th><th>Nota</th></tr>
+          <tr><td>5</td><td>d3</td><td>d6</td><td><span class="bar" style="width:8px"></span> +0,1</td><td>0:08 / 0:05</td><td>livro</td></tr>
+          <tr><td>6</td><td>O-O</td><td>O-O</td><td><span class="bar" style="width:4px"></span> +0,0</td><td>0:04 / 0:06</td><td>livro</td></tr>
+          <tr class="cur"><td>7</td><td>Te1</td><td>a6</td><td>+0,2</td><td>0:22 / 0:31</td><td>atual</td></tr>
+          <tr><td>8</td><td>Bb3</td><td>Ba7</td><td><span class="bar" style="width:22px"></span> +0,4</td><td>0:11 / 0:47</td><td><span class="tag i">?!</span></td></tr>
+          <tr><td>9</td><td>h3</td><td>Ce7</td><td><span class="bar n" style="width:12px"></span> −0,2</td><td>0:19 / 0:09</td><td></td></tr>
+          <tr><td>10</td><td>d4</td><td>Cg6</td><td><span class="bar" style="width:30px"></span> +0,6</td><td>0:40 / 0:18</td><td><span class="tag g">!</span></td></tr>
+          <tr><td>11</td><td>Cbd2</td><td>c6</td><td><span class="bar" style="width:46px"></span> +1,1</td><td>0:14 / 1:02</td><td><span class="tag e">?</span></td></tr>
+          <tr><td>12</td><td>Cf1</td><td>h6</td><td><span class="bar" style="width:10px"></span> +0,2</td><td>0:09 / 0:12</td><td></td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script src="assets/proto.js"></script>
+<script>
+/* mockup: alvo do cavalo e mapa de atividade (dados fictícios, determinísticos) */
+document.addEventListener("DOMContentLoaded",()=>{
+  const t=document.querySelector('#kb [data-sq="g6"]'); if(t) t.classList.add("tgt");
+  const hm=document.getElementById("hm"); let s=7, out="";
+  for(let i=0;i<182;i++){ s=(s*9301+49297)%233280; const r=s/233280; const c=r<.32?"":r<.55?"a":r<.75?"b":r<.9?"c":"d"; out+=`<i class="${c}"></i>`; }
+  hm.innerHTML=out;
+});
+</script>
+</body>
+</html>

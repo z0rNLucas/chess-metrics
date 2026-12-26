@@ -1,0 +1,747 @@
+<!doctype html>
+<html lang="en" data-setas-paleta="padrao">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChessMetrics · Batch 6 · protótipo (setas do usuário + resumo da review)</title>
+<!-- Protótipo estático: sem API, dados de exemplo. Tema ativo do app: Súmula (claro e escuro).
+     Peças: cburnett (Colin M.L. Burnett), CC BY-SA 3.0. Ícones e ilustrações: SVG próprio. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;0,9..144,900;1,9..144,500;1,9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* ================= Tokens do tema Súmula (copiados do index.html) ================= */
+:root{
+  color-scheme:light;
+  --paper:#F2ECDF;--kraft:#DCD2BE;--kraft-2:#E7DFCF;--ink:#1E2A2F;--ink-2:#4F5857;
+  --red:#C23B22;--up:#2F6B3E;--gold:#B5351E;
+  --serif:"Fraunces",Georgia,serif;--sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --sq-light:#EFE6D2;--sq-dark:#B39F7C;--sq-last:rgba(194,59,34,.22);
+  --ink-rgb:30,42,47;--paper-rgb:242,236,223;--kraft-rgb:220,210,190;
+  --ink-hover:#2C3B41;--pauta:rgba(30,42,47,.06);
+}
+body.dark{
+  color-scheme:dark;
+  --paper:#1A1A1F;--kraft:#252530;--kraft-2:#2A2A35;--ink:#E8E0D0;--ink-2:#9A9080;
+  --up:#6FB57F;--gold:#E0664B;
+  --sq-light:#A39477;--sq-dark:#6B5D45;--sq-last:rgba(224,102,75,.38);
+  --ink-rgb:232,224,208;--paper-rgb:26,26,31;--kraft-rgb:37,37,48;
+  --ink-hover:#FFF8EA;--pauta:rgba(232,224,208,.035);
+}
+
+/* ================= NOVO · Cores das setas do usuário =================
+   Uma única constante por paleta. Verde = sem tecla, vermelho = Shift,
+   azul = Ctrl, amarelo = Alt. A borda escura segura o contraste nas casas claras;
+   o preenchimento, nas escuras. Padrão = mesma opacidade da seta da engine (.75). */
+:root,[data-setas-paleta="padrao"]{
+  --ua-verde:#96bc4b;--ua-vermelho:#d9412b;--ua-azul:#3d8bd4;--ua-amarelo:#f2c12e;
+  --ua-op:.75;--ua-borda-claro:rgba(30,42,47,.55);--ua-borda-escuro:rgba(10,10,14,.7);--ua-borda-extra:.08px;
+}
+[data-setas-paleta="alto"]{
+  --ua-verde:#3ee66a;--ua-vermelho:#ff4d3d;--ua-azul:#52a8ff;--ua-amarelo:#ffe14a;
+  --ua-op:.95;--ua-borda-claro:rgba(11,15,18,.95);--ua-borda-escuro:rgba(11,15,18,.95);--ua-borda-extra:.12px;
+}
+[data-setas-paleta="dalton"]{   /* Okabe-Ito: seguro para protanopia, deuteranopia e tritanopia */
+  --ua-verde:#009e73;--ua-vermelho:#d55e00;--ua-azul:#0072b2;--ua-amarelo:#f0e442;
+  --ua-op:.8;--ua-borda-claro:rgba(30,42,47,.6);--ua-borda-escuro:rgba(10,10,14,.75);--ua-borda-extra:.08px;
+}
+
+/* ================= Base ================= */
+*{box-sizing:border-box}
+html,body{margin:0}
+[hidden]{display:none!important}
+body{
+  min-height:100vh;color:var(--ink);background-color:var(--paper);
+  background-image:repeating-linear-gradient(0deg,transparent 0 31px,var(--pauta) 31px 32px);
+  font:15px/1.55 var(--sans);-webkit-font-smoothing:antialiased;
+}
+button{font:inherit;color:var(--ink);cursor:pointer;background:var(--paper);border:1.5px solid var(--ink);border-radius:2px;padding:8px 13px;font-weight:600}
+button:hover{background:var(--kraft-2)}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+main{max-width:1200px;margin:0 auto;padding:0 20px 80px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Cabeçalho do modo review (igual ao app) */
+.rv-top{display:flex;align-items:center;gap:18px;padding:18px 0;border-bottom:2px solid var(--ink)}
+.rv-top .logo{font:900 22px/1 var(--serif);letter-spacing:-.03em}
+.rv-top .logo em{font-style:italic;font-weight:500;color:var(--red)}
+.rv-top .ed{font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.rv-top .sp{flex:1}
+.rv-top .ic-bt{width:38px;height:38px;padding:0;display:grid;place-items:center}
+.rv-top svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.rv-msg{margin:14px 0;font-size:14px;color:var(--ink-2)}
+
+/* ================= Arena: avaliação | tabuleiro | lateral ================= */
+.arena{display:flex;align-items:flex-start;gap:16px}
+.evalbar{flex:0 0 18px;align-self:stretch;border:2px solid var(--ink);background:var(--ink);position:relative;min-height:300px}
+.evalbar i{position:absolute;left:0;right:0;bottom:0;height:54%;background:var(--paper)}
+.col-board{flex:1 1 auto;min-width:0;max-width:560px}
+.side{flex:0 0 380px;min-width:0}
+
+.tb-topo{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.tb-som{width:36px;height:28px;padding:0;display:grid;place-items:center;margin-left:auto}
+.tb-som svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---- NOVO · Toggle "Engine" (estende o toggle ARROWS de hoje) ---- */
+.eng-tg{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font:600 12px var(--mono);letter-spacing:.04em;text-transform:uppercase;user-select:none}
+.eng-tg input{appearance:none;-webkit-appearance:none;position:relative;margin:0;cursor:pointer;width:34px;height:18px;border:1.5px solid var(--ink);border-radius:10px;background:var(--paper)}
+.eng-tg input::after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:var(--ink);transition:transform .15s ease}
+.eng-tg input:checked{background:var(--ink)}
+.eng-tg input:checked::after{transform:translateX(16px);background:var(--paper)}
+.eng-tg .eng-ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.eng-tg .eng-off{display:none}
+.eng-tg input:not(:checked) ~ .eng-ic .eng-on{display:none}
+.eng-tg input:not(:checked) ~ .eng-ic .eng-off{display:inline}
+.eng-tg small{font:500 11px var(--mono);color:var(--ink-2);text-transform:none;letter-spacing:0}
+
+/* ---- Tabuleiro (mesma estrutura do criarTabuleiro: .chessboard > .sq) ---- */
+.chessboard{position:relative;display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border:2px solid var(--ink);user-select:none}
+.sq{position:relative;display:grid;place-items:center}
+.sq.l{background:var(--sq-light)}
+.sq.d{background:var(--sq-dark)}
+.sq.last::before{content:"";position:absolute;inset:0;background:var(--sq-last)}
+.sq img{position:relative;width:88%;height:88%;display:block}
+.sq .cr,.sq .cf{position:absolute;font:600 10px var(--mono);line-height:1;opacity:.9}
+.sq .cr{top:3px;left:3px}.sq .cf{bottom:2px;right:4px}
+.sq.l .cr,.sq.l .cf{color:var(--sq-dark)}
+.sq.d .cr,.sq.d .cf{color:var(--sq-light)}
+
+/* Camada da engine (como está hoje em setas-arvore.css) */
+.tb-arrows{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;overflow:visible;--seta-borda:rgba(30,42,47,.55)}
+body.dark .tb-arrows{--seta-borda:rgba(10,10,14,.7)}
+.tb-arrow{opacity:.75}
+.tb-arrow polyline{fill:none;stroke-linecap:butt;stroke-linejoin:miter}
+.tb-arrow .ta-cor polyline{stroke:currentColor;stroke-width:var(--w)}
+.tb-arrow .ta-cor polygon{fill:currentColor}
+.tb-arrow .ta-borda polyline{stroke:var(--seta-borda);stroke-width:calc(var(--w) + .08px)}
+.tb-arrow .ta-borda polygon{fill:var(--seta-borda);stroke:var(--seta-borda);stroke-width:.08px;stroke-linejoin:round}
+
+/* ---- NOVO · Camada do usuário: acima das casas e da engine, abaixo da animação (z 50) ---- */
+.tb-user-arrows{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;overflow:visible;--ua-b:var(--ua-borda-claro)}
+body.dark .tb-user-arrows,.tema-escuro .tb-user-arrows{--ua-b:var(--ua-borda-escuro)}
+.ua[data-cor="verde"]{color:var(--ua-verde)}
+.ua[data-cor="vermelho"]{color:var(--ua-vermelho)}
+.ua[data-cor="azul"]{color:var(--ua-azul)}
+.ua[data-cor="amarelo"]{color:var(--ua-amarelo)}
+.ua-seta{opacity:var(--ua-op)}
+.ua-seta polyline{fill:none;stroke-linecap:butt;stroke-linejoin:miter}
+.ua-seta .ta-cor polyline{stroke:currentColor;stroke-width:var(--w)}
+.ua-seta .ta-cor polygon{fill:currentColor}
+.ua-seta .ta-borda polyline{stroke:var(--ua-b);stroke-width:calc(var(--w) + var(--ua-borda-extra))}
+.ua-seta .ta-borda polygon{fill:var(--ua-b);stroke:var(--ua-b);stroke-width:var(--ua-borda-extra);stroke-linejoin:round}
+/* Marcação de casa: anel na borda da casa, sem cobrir a peça. */
+.ua-casa{opacity:var(--ua-op)}
+.ua-casa circle{fill:none}
+.ua-casa .b{stroke:var(--ua-b);stroke-width:.105px}
+.ua-casa .c{stroke:currentColor;stroke-width:.065px}
+
+/* Legenda dos atalhos, embaixo do tabuleiro */
+.ua-leg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:10px;font:500 12px var(--mono);color:var(--ink-2)}
+.ua-leg span{display:inline-flex;align-items:center;gap:6px}
+.ua-leg kbd{font:600 11px var(--mono);color:var(--ink);border:1.5px solid var(--ink);border-bottom-width:2.5px;border-radius:2px;padding:0 5px;background:var(--paper)}
+.ua-leg i{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--ink)}
+.ua-leg i[data-cor="verde"]{background:var(--ua-verde)}
+.ua-leg i[data-cor="vermelho"]{background:var(--ua-vermelho)}
+.ua-leg i[data-cor="azul"]{background:var(--ua-azul)}
+.ua-leg i[data-cor="amarelo"]{background:var(--ua-amarelo)}
+
+/* ================= NOVO · Resumo da review ================= */
+.rs{
+  --rs-col:64px;
+  background:var(--kraft-2);border:2px solid var(--ink);padding:16px 18px 18px;
+  /* números AA sobre o kraft (claro) — tons mais escuros das cores de classe */
+  --n-bril:#116a66;--n-great:#3c647d;--n-best:#516626;--n-excel:#4b6b2c;--n-good:#57674a;
+  --n-book:#745c42;--n-impr:#7b5e05;--n-erro:#925211;--n-miss:#ba2626;--n-grave:#b52f2c;
+}
+body.dark .rs{
+  --n-bril:#1baca6;--n-great:#6c9bb8;--n-best:#96bc4b;--n-excel:#81b64c;--n-good:#8fa37f;
+  --n-book:#ae906f;--n-impr:#f7c631;--n-erro:#e68a2e;--n-miss:#e37373;--n-grave:#dd7674;
+}
+.rs-head{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:2px solid var(--ink)}
+.rs-head svg{width:30px;height:30px;flex:0 0 auto}
+.rs-head h2{margin:0;font:700 22px/1.1 var(--serif);letter-spacing:-.02em}
+.rs-head h2 em{font-style:italic;font-weight:500;color:var(--red)}
+.rs-head .meta{margin-left:auto;font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);text-align:right}
+
+.rs-grid{display:grid;grid-template-columns:minmax(0,1fr) var(--rs-col) 30px var(--rs-col);align-items:center;column-gap:8px}
+.rs-sec{padding:12px 0;border-bottom:1px solid rgba(var(--ink-rgb),.35)}
+.rs-sec:last-of-type{border-bottom:0}
+.rs-rot{font:600 13px var(--sans);color:var(--ink)}
+.rs-rot small{display:block;font:500 11px var(--mono);color:var(--ink-2);letter-spacing:.02em}
+
+/* Jogadores */
+.rs-jog{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0}
+.rs-jog:nth-child(2){grid-column:2}
+.rs-jog:nth-child(3){grid-column:4}
+.rs-av{position:relative;width:50px;height:50px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;
+  font:700 21px/1 var(--serif);background:var(--rs-claro);color:#1E2A2F;overflow:hidden}
+.rs-av img{width:100%;height:100%;object-fit:cover;display:block}
+.rs-av.pretas{background:var(--rs-escuro);color:#F2ECDF}
+.rs-jog.venceu .rs-av{box-shadow:0 0 0 3px var(--kraft-2),0 0 0 5px var(--up)}
+.rs-nome{max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 12px var(--sans)}
+.rs-res{font:600 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--up)}
+.rs-res.nao{color:transparent}
+.rs-jog-wrap{grid-template-rows:auto;row-gap:0}
+
+/* Caixas de número (precisão e rating): brancas = papel, pretas = tinta */
+/* Cores fixas: a caixa das brancas é sempre clara e a das pretas sempre escura,
+   também no modo noturno (lá --paper e --ink se invertem). */
+.rs{--rs-claro:#F2ECDF;--rs-escuro:#1E2A2F}
+body.dark .rs{--rs-escuro:#121216}
+.rs-box{height:38px;display:grid;place-items:center;border:1.5px solid var(--ink);border-radius:2px;
+  font:700 19px/1 var(--serif);font-variant-numeric:tabular-nums;letter-spacing:-.01em;background:var(--rs-claro);color:#1E2A2F}
+.rs-box.pretas{background:var(--rs-escuro);color:#F2ECDF}
+.rs-box.w{grid-column:2}.rs-box.b{grid-column:4}
+
+/* Contagem por classe */
+.rs-cont{row-gap:2px}
+.rs-cont .rs-rot{padding:5px 0}
+.rs-n{text-align:center;font:700 19px/1 var(--serif);font-variant-numeric:tabular-nums}
+.rs-n.zero{color:rgba(var(--ink-rgb),.38);font-weight:500}
+.rs-ic{width:26px;height:26px;display:block;justify-self:center}
+.rs-row[data-c="bril"] .rs-n:not(.zero){color:var(--n-bril)}
+.rs-row[data-c="great"] .rs-n:not(.zero){color:var(--n-great)}
+.rs-row[data-c="best"] .rs-n:not(.zero){color:var(--n-best)}
+.rs-row[data-c="excel"] .rs-n:not(.zero){color:var(--n-excel)}
+.rs-row[data-c="good"] .rs-n:not(.zero){color:var(--n-good)}
+.rs-row[data-c="book"] .rs-n:not(.zero){color:var(--n-book)}
+.rs-row[data-c="impr"] .rs-n:not(.zero){color:var(--n-impr)}
+.rs-row[data-c="erro"] .rs-n:not(.zero){color:var(--n-erro)}
+.rs-row[data-c="miss"] .rs-n:not(.zero){color:var(--n-miss)}
+.rs-row[data-c="grave"] .rs-n:not(.zero){color:var(--n-grave)}
+.rs-row{display:contents}
+.rs-row.extra[hidden]{display:none}
+.rs-mais{grid-column:1/-1;justify-self:center;margin-top:4px;display:inline-flex;align-items:center;gap:6px;
+  padding:4px 10px;background:transparent;border:0;border-bottom:1px dashed var(--ink-2);border-radius:0;
+  font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+.rs-mais:hover{background:transparent;color:var(--ink);border-bottom-color:var(--red)}
+.rs-mais svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s ease}
+.rs-mais[aria-expanded="true"] svg{transform:rotate(180deg)}
+
+/* Marca "parcial" (caneta vermelha, como o resto da súmula) */
+.rs-parcial{display:none;margin-left:6px;font:italic 600 13px var(--serif);color:var(--gold);transform:rotate(-3deg)}
+.rs[data-estado="parcial"] .rs-parcial{display:inline-block}
+.rs[data-estado="parcial"] .rs-box{border-style:dashed}
+
+/* Estado "calculando": mesmo tamanho, número trocado por barra pulsando */
+.rs-sk{display:block;width:60%;height:12px;background:rgba(var(--ink-rgb),.18);animation:rs-pulso 1.1s ease-in-out infinite alternate}
+.rs-box.pretas .rs-sk{background:rgba(var(--paper-rgb),.3)}
+.rs-n .rs-sk{width:20px;height:12px;margin:0 auto}
+@keyframes rs-pulso{from{opacity:.45}to{opacity:1}}
+
+/* Botão primário grande (mesmo .btn do site, só maior) */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;font:600 15px/1.2 var(--sans);padding:13px 22px;border:2px solid var(--ink);background:var(--ink);color:var(--paper);border-radius:2px;white-space:nowrap}
+.btn:hover{background:var(--ink-hover);border-color:var(--ink-hover);color:var(--paper)}
+.btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rs-go{width:100%;margin-top:14px;padding:16px 22px;font-size:18px;box-shadow:6px 7px 0 var(--kraft)}
+body.dark .rs-go{box-shadow:6px 7px 0 #0F0F13}
+.rs-go[disabled]{opacity:.55;cursor:progress}
+
+/* Lista lance a lance (depois de "Start Review") */
+.sheet{background:var(--kraft-2);border:2px solid var(--ink);padding:16px 18px}
+.sheet-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.sheet h3{margin:0;font:600 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
+.sheet .voltar{margin-left:auto;padding:3px 8px;font:600 11px var(--mono);letter-spacing:.04em;text-transform:uppercase}
+.sheet ol{list-style:none;margin:0;padding:0;font:500 15px var(--mono)}
+.sheet li{display:grid;grid-template-columns:40px 1fr 1fr;border-bottom:1px solid rgba(var(--ink-rgb),.15);padding:7px 0}
+.sheet li b{color:var(--ink-2);font-weight:500}
+
+/* ================= Anotações do protótipo (não vão para o app) ================= */
+.notas{margin-top:46px;border-top:2px solid var(--ink);padding-top:20px}
+.notas>h2{margin:0 0 4px;font:900 30px/1.1 var(--serif);letter-spacing:-.03em}
+.notas>h2 em{font-weight:500;color:var(--red)}
+.notas>p{margin:0 0 20px;color:var(--ink-2);max-width:760px}
+.n-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:22px}
+.n-card{grid-column:span 6;border:2px solid var(--ink);background:var(--paper);padding:16px 18px;position:relative}
+.n-card.w12{grid-column:span 12}
+.n-card h3{margin:0 0 4px;font:700 18px var(--serif)}
+.n-card .k{font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.n-card p{margin:6px 0 12px;font-size:14px;color:var(--ink-2)}
+.pena{position:absolute;right:14px;top:-14px;background:var(--paper);padding:0 6px;font:italic 600 15px var(--serif);color:var(--red);transform:rotate(-3deg)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;font:600 12px var(--mono)}
+.ctl button{padding:5px 10px;font:600 12px var(--mono)}
+.ctl button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+
+.estados{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.estados .rs{padding:12px 14px}
+.paletas{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.pal{border:1.5px solid var(--ink);padding:10px;background:var(--kraft-2)}
+.pal h4{margin:0 0 8px;font:600 12px var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.pal .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pal .mini .chessboard{border-width:1.5px}
+.pal .mini span{display:block;margin-top:4px;font:500 11px var(--mono);color:var(--ink-2)}
+.tema-escuro{--sq-light:#A39477;--sq-dark:#6B5D45}
+.tema-claro{--sq-light:#EFE6D2;--sq-dark:#B39F7C}
+body .tema-claro .tb-user-arrows{--ua-b:var(--ua-borda-claro)}
+.pal dl{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;margin:8px 0 0;font:500 11px var(--mono);color:var(--ink-2)}
+.pal dt{color:var(--ink);font-weight:600}
+
+/* Painel de aparência: novo grupo "Arrow colors" */
+.ap{max-width:360px;border:2px solid var(--ink);background:var(--paper);padding:14px}
+.ap h4{margin:0 0 8px;font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+.ap-op{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 10px;width:100%;text-align:left;margin-bottom:6px;padding:8px 10px;font:600 14px var(--sans)}
+.ap-op small{grid-column:2;font:500 11px var(--mono);color:var(--ink-2)}
+.ap-op .sw{display:flex;gap:3px;grid-row:span 2}
+.ap-op .sw i{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--ink)}
+.ap-op[aria-checked="true"]{background:var(--kraft);box-shadow:inset 0 0 0 2px var(--ink)}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cmp figure{margin:0}
+.cmp figcaption{margin-top:4px;font:500 11px var(--mono);color:var(--ink-2)}
+.top3-fake{margin-top:8px;border:1.5px solid var(--ink);background:var(--paper);padding:6px 8px;font:600 13px var(--mono);display:flex;gap:8px;align-items:center}
+.top3-fake i{width:10px;height:10px;border-radius:50%;background:#96bc4b;border:1.5px solid var(--ink)}
+.top3-fake.off{border-style:dashed;color:var(--ink-2);font-weight:500}
+
+/* ================= Responsivo ================= */
+@media(max-width:900px){
+  .arena{flex-wrap:wrap}
+  .side{flex:1 1 100%}
+  .col-board{flex:1 1 0;max-width:none}
+  .n-card{grid-column:span 12}
+  .paletas{grid-template-columns:1fr}
+}
+@media(max-width:600px){
+  main{padding:0 12px 60px}
+  .rv-top{gap:10px;padding:12px 0}
+  .rv-top .ed{display:none}
+  .arena{gap:8px}
+  .evalbar{flex-basis:12px;min-height:240px}
+  .rs{--rs-col:58px;padding:14px 12px 16px}
+  .rs-head h2{font-size:20px}
+  .rs-head .meta{display:none}
+  .rs-box{height:36px;font-size:18px}
+  .estados{grid-template-columns:1fr}
+  .duas{grid-template-columns:1fr}
+  .ua-leg{font-size:11px;gap:6px 10px}
+  .notas>h2{font-size:24px}
+}
+@media(prefers-reduced-motion:reduce){
+  .rs-sk{animation:none}
+  .eng-tg input::after,.rs-mais svg{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <header class="rv-top">
+    <button type="button">&larr; Back</button>
+    <span class="logo">Chess<em>Metrics</em></span>
+    <span class="ed">Review · Stockfish</span>
+    <span class="sp"></span>
+    <button type="button" class="ic-bt" id="bt-dark" aria-label="Toggle dark mode" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
+    <button type="button" class="ic-bt" aria-label="Analysis settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
+  </header>
+  <p class="rv-msg">Cached analysis (5s per move) · 42 moves · example data.</p>
+
+  <div class="arena">
+    <div class="evalbar" role="img" aria-label="Evaluation +0.8"><i></i></div>
+    <div class="col-board">
+      <div class="tb-topo">
+        <label class="eng-tg" title="Show the engine’s best move arrow and top moves">
+          <input type="checkbox" id="tg-engine" role="switch" checked aria-controls="tb-main">
+          <svg class="eng-ic" viewBox="0 0 24 24" aria-hidden="true"><g class="eng-on"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></g><g class="eng-off"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><path d="M4 20 20 4"/></g></svg>
+          <span>Engine</span>
+        </label>
+        <button type="button" class="tb-som" aria-label="Sound on"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
+      </div>
+      <div id="tb-main"></div>
+      <div class="ua-leg" aria-label="Your arrows">
+        <span><kbd>Right-drag</kbd> arrow</span>
+        <span><kbd>Right-click</kbd> mark square</span>
+        <span><i data-cor="verde"></i>no key</span>
+        <span><i data-cor="vermelho"></i><kbd>Shift</kbd></span>
+        <span><i data-cor="azul"></i><kbd>Ctrl</kbd></span>
+        <span><i data-cor="amarelo"></i><kbd>Alt</kbd></span>
+        <span><kbd>Left-click</kbd> clears</span>
+      </div>
+    </div>
+
+    <aside class="side">
+      <section class="rs" id="rs-main" aria-labelledby="rs-main-h"></section>
+      <section class="sheet" id="sheet" hidden aria-label="Annotated scoresheet">
+        <div class="sheet-top"><h3>Annotated scoresheet</h3><button type="button" class="voltar" id="bt-voltar">Summary</button></div>
+        <ol>
+          <li><b>1.</b><span>e4</span><span>e5</span></li>
+          <li><b>2.</b><span>Nf3</span><span>Nc6</span></li>
+          <li><b>3.</b><span>Bc4</span><span>Bc5</span></li>
+          <li><b>4.</b><span>c3</span><span>Nf6</span></li>
+          <li><b>5.</b><span>d3</span><span>d6</span></li>
+          <li><b>6.</b><span>O-O</span><span>O-O</span></li>
+          <li><b>7.</b><span>Re1</span><span>a6</span></li>
+          <li><b>8.</b><span>Bb3</span><span>Ba7</span></li>
+        </ol>
+      </section>
+    </aside>
+  </div>
+
+  <!-- ================= Anotações: estados e variantes ================= -->
+  <section class="notas" aria-label="Notas do protótipo">
+    <h2>Batch 6 · <em>variantes</em></h2>
+    <p>Protótipo estático, sem API e com dados de exemplo. Os textos da interface estão em inglês, o idioma que o app mostra hoje; as notas estão em português.</p>
+    <div class="n-grid">
+      <div class="n-card w12">
+        <span class="pena">sem layout pulando</span>
+        <span class="k">Tarefa 3</span>
+        <h3>Estados do resumo: calculando e parcial</h3>
+        <p>As caixas mantêm a mesma altura nos três estados. "calculando" troca cada número por uma barra que pulsa (sem pulso com movimento reduzido). "partial" marca a precisão em caneta vermelha e tracejado até a análise terminar.</p>
+        <div class="estados">
+          <section class="rs" id="rs-calc" aria-label="Exemplo: calculando"></section>
+          <section class="rs" id="rs-parc" aria-label="Exemplo: parcial"></section>
+        </div>
+      </div>
+
+      <div class="n-card w12">
+        <span class="pena">uma constante só</span>
+        <span class="k">Tarefas 1 e 2</span>
+        <h3>Cores das setas do usuário: 3 paletas × 2 tabuleiros</h3>
+        <p>Mesma espessura, ponta e opacidade da seta da engine. A borda escura segura o contraste nas casas claras e o preenchimento segura nas escuras. O anel fica na borda da casa e não cobre a peça.</p>
+        <div class="paletas" id="paletas"></div>
+      </div>
+
+      <div class="n-card">
+        <span class="k">Tarefa 2</span>
+        <h3>Painel de aparência: novo grupo</h3>
+        <p>Entra no painel do Batch 5, abaixo de "Board". A escolha fica em <code>chess_board_config.setas</code> e vale para Board, Review e Openings.</p>
+        <div class="ap" role="radiogroup" aria-label="Arrow colors" id="ap"></div>
+      </div>
+
+      <div class="n-card">
+        <span class="k">Engine</span>
+        <h3>Toggle "Engine": ligado × desligado</h3>
+        <p>Estende o toggle ARROWS de hoje. Desligado esconde a seta da engine e a caixa de melhores lances; as setas do usuário ficam.</p>
+        <div class="cmp" id="cmp"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  const SVG = "http://www.w3.org/2000/svg";
+  const PECAS = "../assets/pieces/";
+  const q = new URLSearchParams(location.search);
+
+  /* ---------- utilitários ---------- */
+  function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function sv(tag, attrs) { const e = document.createElementNS(SVG, tag); Object.keys(attrs || {}).forEach(k => e.setAttribute(k, attrs[k])); return e; }
+
+  /* ---------- Tabuleiro a partir de FEN ---------- */
+  function tabuleiro(alvo, fen, opts) {
+    opts = opts || {};
+    const bd = el("div", "chessboard");
+    const linhas = fen.split(" ")[0].split("/");
+    linhas.forEach((ln, r) => {
+      let f = 0;
+      for (const ch of ln) {
+        if (/\d/.test(ch)) { for (let k = 0; k < Number(ch); k++) bd.appendChild(casa(r, f++)); }
+        else { const c = casa(r, f++); if (!opts.semPecas) { const img = el("img"); img.alt = ""; img.src = PECAS + (ch === ch.toUpperCase() ? "w" : "b") + ch.toUpperCase() + ".svg"; c.appendChild(img); } bd.appendChild(c); }
+      }
+    });
+    function casa(r, f) {
+      const c = el("div", "sq " + ((r + f) % 2 ? "d" : "l"));
+      const nome = "abcdefgh"[f] + (8 - r);
+      c.dataset.sq = nome;
+      if (!opts.semCoords) {
+        if (f === 0) c.appendChild(el("span", "cr", String(8 - r)));
+        if (r === 7) c.appendChild(el("span", "cf", "abcdefgh"[f]));
+      }
+      if ((opts.ultimo || []).includes(nome)) c.classList.add("last");
+      return c;
+    }
+    alvo.replaceChildren(bd);
+    return bd;
+  }
+
+  /* ---------- Geometria: a MESMA de static/js/setas-arvore.js (rank 1) ---------- */
+  const LARG = 0.2, PONTA_LARG = 0.5, PONTA_COMP = 0.34, RECUO_SAIDA = 0.22, RECUO_ALVO = 0.18;
+  const centro = c => ({x: c.charCodeAt(0) - 97 + 0.5, y: 8 - Number(c[1]) + 0.5});
+  const arr = n => Math.round(n * 1000) / 1000;
+  const pt = p => arr(p.x) + "," + arr(p.y);
+  const unit = (a, b) => { const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1; return {x: dx / d, y: dy / d}; };
+  const mais = (p, u, k) => ({x: p.x + u.x * k, y: p.y + u.y * k});
+  function geo(de, para) {
+    const a = centro(de), b = centro(para);
+    const dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y);
+    const cav = (dx === 1 && dy === 2) || (dx === 2 && dy === 1);
+    const pts = [a]; if (cav) pts.push(dy === 2 ? {x: a.x, y: b.y} : {x: b.x, y: a.y}); pts.push(b);
+    const u0 = unit(pts[0], pts[1]), ini = mais(a, u0, RECUO_SAIDA);
+    const antes = pts[pts.length - 2], u = unit(antes, b), ponta = mais(b, u, -RECUO_ALVO);
+    const baseLast = pts.length === 2 ? ini : antes;
+    const comp = Math.min(PONTA_COMP, Math.hypot(ponta.x - baseLast.x, ponta.y - baseLast.y) * 0.6);
+    const base = mais(ponta, u, -comp), n = {x: -u.y, y: u.x}, hw = PONTA_LARG / 2;
+    const haste = pts.length === 2 ? [ini, base] : [ini, pts[1], base];
+    return {haste: haste.map(pt).join(" "), borda: [mais(ini, u0, -0.04)].concat(haste.slice(1)).map(pt).join(" "),
+      ponta: [ponta, mais(base, n, hw), mais(base, n, -hw)].map(pt).join(" ")};
+  }
+  function seta(cls, de, para) {
+    const g = geo(de, para);
+    const grupo = sv("g", {"class": cls});
+    grupo.style.setProperty("--w", LARG + "px");
+    const b = sv("g", {"class": "ta-borda"}); b.append(sv("polyline", {points: g.borda}), sv("polygon", {points: g.ponta}));
+    const c = sv("g", {"class": "ta-cor"}); c.append(sv("polyline", {points: g.haste}), sv("polygon", {points: g.ponta}));
+    grupo.append(b, c);
+    return grupo;
+  }
+  function camadaEngine(bd, lista) {
+    bd.querySelectorAll(":scope > .tb-arrows").forEach(n => n.remove());
+    if (!lista.length) return;
+    const s = sv("svg", {"class": "tb-arrows", viewBox: "0 0 8 8", preserveAspectRatio: "none", "aria-hidden": "true"});
+    lista.forEach(([de, para]) => { const g = seta("tb-arrow", de, para); g.style.color = "#96bc4b"; s.appendChild(g); });
+    bd.appendChild(s);
+  }
+  /* NOVO: camada do usuário — {setas:[{de,para,cor}], casas:[{sq,cor}]} */
+  function camadaUsuario(bd, dados) {
+    bd.querySelectorAll(":scope > .tb-user-arrows").forEach(n => n.remove());
+    const s = sv("svg", {"class": "tb-user-arrows", viewBox: "0 0 8 8", preserveAspectRatio: "none", "aria-hidden": "true"});
+    (dados.casas || []).forEach(m => {
+      const p = centro(m.sq);
+      const g = sv("g", {"class": "ua ua-casa", "data-cor": m.cor});
+      g.append(sv("circle", {"class": "b", cx: p.x, cy: p.y, r: 0.455}), sv("circle", {"class": "c", cx: p.x, cy: p.y, r: 0.455}));
+      s.appendChild(g);
+    });
+    (dados.setas || []).forEach(a => { const g = seta("ua ua-seta", a.de, a.para); g.setAttribute("data-cor", a.cor); s.appendChild(g); });
+    bd.appendChild(s);
+  }
+
+  /* ---------- Tabuleiro principal ---------- */
+  const FEN = "r1bq1rk1/bpp2ppp/p1np1n2/4p3/4P3/1BPP1N2/PP3PPP/RNBQR1K1 w - - 2 9";
+  const bdMain = tabuleiro(document.getElementById("tb-main"), FEN, {ultimo: ["a6", "a7"]});
+  const USUARIO = {
+    setas: [
+      {de: "f3", para: "g5", cor: "verde"},
+      {de: "b3", para: "f7", cor: "vermelho"},
+      {de: "d3", para: "d4", cor: "azul"},
+      {de: "c1", para: "g5", cor: "amarelo"}
+    ],
+    casas: [{sq: "f7", cor: "vermelho"}, {sq: "d5", cor: "verde"}, {sq: "f6", cor: "amarelo"}]
+  };
+  const ENGINE = [["h2", "h3"]];
+  function pintarMain() {
+    camadaEngine(bdMain, document.getElementById("tg-engine").checked ? ENGINE : []);
+    camadaUsuario(bdMain, USUARIO);
+  }
+  document.getElementById("tg-engine").addEventListener("change", pintarMain);
+  pintarMain();
+
+  /* ---------- Ícones de classe (SVG próprio: círculo carimbado + sinal) ---------- */
+  const CL = {
+    bril: {cor: "#1baca6", txt: "!!"}, great: {cor: "#5b8fb0", txt: "!"}, best: {cor: "#96bc4b", star: 1},
+    excel: {cor: "#81b64c", up: 1}, good: {cor: "#8fa37f", check: 1}, book: {cor: "#a88865", book: 1},
+    impr: {cor: "#f7c631", txt: "?!"}, erro: {cor: "#e68a2e", txt: "?"}, miss: {cor: "#e06666", x: 1},
+    grave: {cor: "#ca3431", txt: "??", claro: 1}
+  };
+  function icone(id) {
+    const c = CL[id];
+    const s = sv("svg", {"class": "rs-ic", viewBox: "0 0 24 24", "aria-hidden": "true", focusable: "false"});
+    const tinta = c.claro ? "#FBF8F1" : "#1E2A2F";
+    s.appendChild(sv("circle", {cx: 12, cy: 12, r: 10.6, fill: c.cor, stroke: "#1E2A2F", "stroke-width": 1.3, "stroke-opacity": .8}));
+    const traco = {fill: "none", stroke: tinta, "stroke-width": 2.4, "stroke-linecap": "round", "stroke-linejoin": "round"};
+    if (c.txt) {
+      const t = sv("text", {x: 12, y: c.txt.length > 1 ? 16 : 16.6, "text-anchor": "middle", fill: tinta,
+        "font-family": "IBM Plex Sans, system-ui, sans-serif", "font-weight": 700, "font-size": c.txt.length > 1 ? 11.5 : 14, "letter-spacing": c.txt.length > 1 ? -.6 : 0});
+      t.textContent = c.txt; s.appendChild(t);
+    }
+    if (c.star) s.appendChild(sv("path", {d: "M12 5.4l1.95 4 4.4.62-3.18 3.1.75 4.38L12 15.43 8.08 17.5l.75-4.38-3.18-3.1 4.4-.62z", fill: tinta}));
+    if (c.check) s.appendChild(sv("polyline", Object.assign({points: "7.4,12.4 10.6,15.5 16.6,8.7"}, traco)));
+    if (c.x) { s.appendChild(sv("path", Object.assign({d: "M8.4 8.4l7.2 7.2M15.6 8.4l-7.2 7.2"}, traco))); }
+    if (c.up) s.appendChild(sv("path", Object.assign({d: "M12 17V7.6M8 11.4l4-4 4 4"}, traco)));
+    if (c.book) s.appendChild(sv("path", {d: "M5.8 8c2.2-.7 4.3-.4 6.2.9 1.9-1.3 4-1.6 6.2-.9v8.2c-2.2-.7-4.3-.4-6.2.9-1.9-1.3-4-1.6-6.2-.9zM12 8.9v8.2", fill: "none", stroke: tinta, "stroke-width": 1.6, "stroke-linejoin": "round"}));
+    return s;
+  }
+
+  /* ---------- Resumo da review ----------
+     Contrato proposto para a Eve (stub): chessResumo.pintar(raiz, dados)
+     dados = {estado: "pronto"|"calculando"|"parcial",
+              brancas: {nome, avatar, precisao, rating}, pretas: {...},
+              vencedor: "w"|"b"|null, contagem: {bril:[w,b], great:[w,b], ...}} */
+  const ROTULOS = [
+    ["bril", "Brilliant"], ["great", "Great"], ["best", "Best"], ["good", "Good"],
+    ["impr", "Inaccuracy"], ["erro", "Mistake"], ["miss", "Missed win"], ["grave", "Blunder"],
+    ["excel", "Excellent", 1], ["book", "Book", 1]
+  ];
+  const EXEMPLO = {
+    estado: "pronto", vencedor: "w",
+    brancas: {nome: "torre_norte", precisao: 81.4, rating: 1150},
+    pretas: {nome: "bispo.azul", precisao: 66.9, rating: 900},
+    contagem: {bril: [1, 0], great: [2, 1], best: [14, 9], good: [6, 7], impr: [1, 3], erro: [1, 2], miss: [0, 2], grave: [0, 1], excel: [5, 4], book: [4, 4]}
+  };
+  let seqRs = 0;
+  function skel() { const s = el("i", "rs-sk"); s.setAttribute("aria-hidden", "true"); return s; }
+  function caixa(lado, valor, calc, fmt) {
+    const b = el("div", "rs-box " + lado + (lado === "b" ? " pretas" : ""));
+    if (calc) b.appendChild(skel()); else b.textContent = valor == null ? "–" : fmt(valor);
+    return b;
+  }
+  function pintarResumo(raiz, d, opts) {
+    opts = opts || {};
+    const id = "rs-h-" + (++seqRs);
+    const calc = d.estado === "calculando";
+    raiz.dataset.estado = d.estado;
+    raiz.setAttribute("aria-labelledby", id);
+    raiz.setAttribute("aria-busy", calc ? "true" : "false");
+    const frag = document.createDocumentFragment();
+
+    const head = el("div", "rs-head");
+    const ic = sv("svg", {viewBox: "0 0 32 32", "aria-hidden": "true"});
+    ic.append(
+      sv("rect", {x: 6, y: 4.5, width: 18, height: 23, rx: 1, fill: "none", stroke: "currentColor", "stroke-width": 1.8}),
+      sv("path", {d: "M10 11h10M10 15.5h10M10 20h6", stroke: "currentColor", "stroke-width": 1.6, "stroke-linecap": "round", opacity: .55}),
+      sv("path", {d: "M17.5 21.5l3 3 6.5-8", fill: "none", stroke: "#C23B22", "stroke-width": 2.4, "stroke-linecap": "round", "stroke-linejoin": "round"})
+    );
+    const h = el("h2"); h.id = id; h.append("Game ", el("em", "", "review"));
+    const meta = el("span", "meta", calc ? "Stockfish · calculating…" : "Stockfish · 5 s/move");
+    head.append(ic, h, meta);
+    frag.appendChild(head);
+
+    /* Jogadores */
+    const sJ = el("div", "rs-sec rs-grid");
+    sJ.appendChild(el("span", "rs-rot", "Players"));
+    [["w", d.brancas], ["b", d.pretas]].forEach(([lado, j]) => {
+      const box = el("div", "rs-jog" + (d.vencedor === lado ? " venceu" : ""));
+      const av = el("span", "rs-av" + (lado === "b" ? " pretas" : ""));
+      if (j.avatar && /^https:\/\//.test(j.avatar)) { const im = el("img"); im.alt = ""; im.src = j.avatar; av.appendChild(im); }
+      else av.textContent = (j.nome || "?").replace(/[^A-Za-z0-9]/g, "").charAt(0).toUpperCase() || "?";
+      const nm = el("span", "rs-nome", j.nome); nm.title = j.nome;
+      const res = el("span", "rs-res" + (d.vencedor === lado ? "" : " nao"), d.vencedor === lado ? "won" : "·");
+      box.setAttribute("aria-label", (lado === "w" ? "White: " : "Black: ") + j.nome + (d.vencedor === lado ? ", won" : ""));
+      box.append(av, nm, res);
+      sJ.appendChild(box);
+    });
+    frag.appendChild(sJ);
+
+    /* Precisão */
+    const sP = el("div", "rs-sec rs-grid");
+    const rp = el("span", "rs-rot", "Accuracy");
+    const pm = el("span", "rs-parcial", "partial"); rp.appendChild(pm);
+    sP.append(rp, caixa("w", d.brancas.precisao, calc, v => v.toFixed(1)), caixa("b", d.pretas.precisao, calc, v => v.toFixed(1)));
+    frag.appendChild(sP);
+
+    /* Contagem */
+    if (!opts.curto) {
+      const sC = el("div", "rs-sec rs-grid rs-cont");
+      const idExtra = id + "-extra";
+      ROTULOS.forEach(([c, rot, extra]) => {
+        const row = el("div", "rs-row" + (extra ? " extra" : ""));
+        row.dataset.c = c;
+        if (extra) { row.hidden = true; row.dataset.grupo = idExtra; }
+        const [w, b] = (d.contagem && d.contagem[c]) || [0, 0];
+        const nw = el("span", "rs-n" + (!calc && !w ? " zero" : "")), nb = el("span", "rs-n" + (!calc && !b ? " zero" : ""));
+        if (calc) { nw.appendChild(skel()); nb.appendChild(skel()); } else { nw.textContent = String(w); nb.textContent = String(b); }
+        nw.setAttribute("aria-label", `${rot}, White: ${calc ? "calculating" : w}`);
+        nb.setAttribute("aria-label", `${rot}, Black: ${calc ? "calculating" : b}`);
+        row.append(el("span", "rs-rot", rot), nw, icone(c), nb);
+        sC.appendChild(row);
+      });
+      const mais = el("button", "rs-mais");
+      mais.type = "button";
+      mais.setAttribute("aria-expanded", "false");
+      const chev = sv("svg", {viewBox: "0 0 12 12", "aria-hidden": "true"}); chev.appendChild(sv("path", {d: "M2.5 4.5 6 8l3.5-3.5"}));
+      const txt = el("span", "", "All classes");
+      mais.append(txt, chev);
+      mais.addEventListener("click", () => {
+        const abre = mais.getAttribute("aria-expanded") !== "true";
+        mais.setAttribute("aria-expanded", String(abre));
+        txt.textContent = abre ? "Fewer" : "All classes";
+        sC.querySelectorAll(".rs-row.extra").forEach(r => { r.hidden = !abre; });
+      });
+      sC.appendChild(mais);
+      frag.appendChild(sC);
+
+      /* Rating estimado */
+      const sR = el("div", "rs-sec rs-grid");
+      const rr = el("span", "rs-rot", "Game rating"); rr.appendChild(el("small", "", "estimated"));
+      sR.append(rr, caixa("w", d.brancas.rating, calc || d.estado === "parcial", v => String(Math.round(v))), caixa("b", d.pretas.rating, calc || d.estado === "parcial", v => String(Math.round(v))));
+      frag.appendChild(sR);
+
+      const go = el("button", "btn rs-go");
+      go.type = "button";
+      go.append(el("span", "", calc ? "Analyzing…" : "Start Review"));
+      const seta = sv("svg", {viewBox: "0 0 24 24", "aria-hidden": "true"}); seta.appendChild(sv("path", {d: "M5 12h13M13 6.5 18.5 12 13 17.5"}));
+      go.appendChild(seta);
+      if (calc) go.disabled = true;
+      go.addEventListener("click", () => { raiz.hidden = true; const sh = document.getElementById("sheet"); if (sh) { sh.hidden = false; sh.querySelector("button").focus(); } });
+      frag.appendChild(go);
+    }
+    raiz.replaceChildren(frag);
+  }
+
+  const estado = q.get("estado") || "pronto";
+  pintarResumo(document.getElementById("rs-main"), Object.assign({}, EXEMPLO, {estado}));
+  pintarResumo(document.getElementById("rs-calc"), Object.assign({}, EXEMPLO, {estado: "calculando"}), {curto: true});
+  pintarResumo(document.getElementById("rs-parc"), Object.assign({}, EXEMPLO, {estado: "parcial", brancas: Object.assign({}, EXEMPLO.brancas, {precisao: 79.2}), pretas: Object.assign({}, EXEMPLO.pretas, {precisao: 70.5})}), {curto: true});
+  document.getElementById("bt-voltar").addEventListener("click", () => {
+    document.getElementById("sheet").hidden = true;
+    const rs = document.getElementById("rs-main"); rs.hidden = false; rs.querySelector(".rs-go").focus();
+  });
+
+  /* ---------- Paletas × tabuleiros ---------- */
+  const PALETAS = [
+    {id: "padrao", nome: "Default", desc: "Same look as the engine arrow", c: ["#96bc4b", "#d9412b", "#3d8bd4", "#f2c12e"], borda: "≥ 2.5:1 claro · ≥ 2.4:1 escuro"},
+    {id: "alto", nome: "High contrast", desc: "Bright fill, near-black outline", c: ["#3ee66a", "#ff4d3d", "#52a8ff", "#ffe14a"], borda: "≥ 7.0:1 claro · ≥ 2.9:1 escuro"},
+    {id: "dalton", nome: "Color-blind safe", desc: "Okabe–Ito palette", c: ["#009e73", "#d55e00", "#0072b2", "#f0e442"], borda: "≥ 2.7:1 claro · ≥ 2.5:1 escuro"}
+  ];
+  /* Setas retas atravessam casas claras e escuras; cada cor também marca uma casa com peça. */
+  const MINI_FEN = "8/2p5/7k/8/1N6/8/5Q2/8 w - - 0 1";
+  const MINI = {
+    setas: [{de: "b4", para: "c6", cor: "verde"}, {de: "c7", para: "c3", cor: "vermelho"}, {de: "a1", para: "a6", cor: "azul"}, {de: "f2", para: "f7", cor: "amarelo"}],
+    casas: [{sq: "b4", cor: "verde"}, {sq: "h6", cor: "vermelho"}, {sq: "e5", cor: "azul"}, {sq: "f2", cor: "amarelo"}]
+  };
+  const boxPal = document.getElementById("paletas");
+  PALETAS.forEach(p => {
+    const card = el("div", "pal"); card.setAttribute("data-setas-paleta", p.id);
+    card.appendChild(el("h4", "", p.nome));
+    const duo = el("div", "duo");
+    [["tema-claro", "Súmula · light"], ["tema-escuro", "Súmula · dark"]].forEach(([cls, nome]) => {
+      const m = el("div", "mini " + cls);
+      const slot = el("div"); m.appendChild(slot);
+      const bd = tabuleiro(slot, MINI_FEN, {semCoords: true});
+      camadaUsuario(bd, MINI);
+      m.appendChild(el("span", "", nome));
+      duo.appendChild(m);
+    });
+    card.appendChild(duo);
+    const dl = el("dl");
+    dl.append(el("dt", "", "Borda"), el("dd", "", p.borda));
+    card.appendChild(dl);
+    boxPal.appendChild(card);
+  });
+
+  /* ---------- Painel de aparência: grupo "Arrow colors" ---------- */
+  const ap = document.getElementById("ap");
+  ap.appendChild(el("h4", "", "Arrow colors"));
+  function escolher(id) {
+    document.documentElement.setAttribute("data-setas-paleta", id);
+    ap.querySelectorAll(".ap-op").forEach(b => b.setAttribute("aria-checked", String(b.dataset.id === id)));
+  }
+  PALETAS.forEach(p => {
+    const b = el("button", "ap-op"); b.type = "button"; b.setAttribute("role", "radio"); b.dataset.id = p.id;
+    const sw = el("span", "sw"); p.c.forEach(c => { const i = el("i"); i.style.background = c; sw.appendChild(i); });
+    b.append(sw, el("span", "", p.nome), el("small", "", p.desc));
+    b.addEventListener("click", () => escolher(p.id));
+    ap.appendChild(b);
+  });
+  escolher(q.get("paleta") || "padrao");
+
+  /* ---------- Engine ligado × desligado ---------- */
+  const cmp = document.getElementById("cmp");
+  [[true, "Engine on"], [false, "Engine off"]].forEach(([on, nome]) => {
+    const f = el("figure");
+    const slot = el("div"); f.appendChild(slot);
+    const bd = tabuleiro(slot, "8/8/2n5/4p3/4P3/5N2/8/8 w - - 0 1", {semCoords: true});
+    camadaEngine(bd, on ? [["f3", "g5"]] : []);
+    camadaUsuario(bd, {setas: [{de: "c6", para: "d4", cor: "vermelho"}], casas: [{sq: "e5", cor: "amarelo"}]});
+    const t = el("div", "top3-fake" + (on ? "" : " off"));
+    if (on) { t.append(el("i"), el("span", "", "Ng5  +0.84")); } else t.textContent = "Best move hidden";
+    f.append(t, el("figcaption", "", nome));
+    cmp.appendChild(f);
+  });
+
+  /* ---------- Modo escuro ---------- */
+  const btD = document.getElementById("bt-dark");
+  function dark(on) { document.body.classList.toggle("dark", on); btD.setAttribute("aria-pressed", String(on)); }
+  btD.addEventListener("click", () => dark(!document.body.classList.contains("dark")));
+  if (q.get("dark") === "1") dark(true);
+})();
+</script>
+</body>
+</html>

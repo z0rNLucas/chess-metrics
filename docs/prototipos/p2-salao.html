@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Protótipo 2 · Salão</title>
+<!-- Fontes: Google Fonts (SIL Open Font License 1.1) -->
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin="anonymous">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet" crossorigin="anonymous">
+<link rel="stylesheet" href="assets/proto.css">
+<style>
+/* Conceito 2 · Salão: clube de xadrez à noite. 60 feltro · 30 mesa · 10 latão */
+:root{
+  --felt:#0F1A16;      /* 60 */
+  --table:#1B2B25;     /* 30 */
+  --table-2:#233830;
+  --brass:#C9A45C;     /* 10 */
+  --brass-dim:rgba(201,164,92,.35);
+  --ivory:#EDE6D6; --muted:#9DAA9F; --win:#7FC79A; --loss:#E0846B;
+  --sq-l:#D9CBA6; --sq-d:#3E6B55; --sq-last:rgba(201,164,92,.45); --sq-hl:rgba(224,132,107,.55);
+  --ev-w:#EDE6D6; --ev-b:#0F1A16; --ev-area:rgba(201,164,92,.25); --ev-line:#C9A45C; --ev-dot:#C9A45C; --ev-dot-ring:#0F1A16; --ev-mid:rgba(237,230,214,.25);
+  --ic-w:1.4;
+}
+body{background:var(--felt);color:var(--ivory);font:400 15px/1.55 Manrope,sans-serif;min-height:100vh;
+  background-image:radial-gradient(ellipse 80% 60% at 50% -10%,rgba(201,164,92,.10),transparent 60%),
+  repeating-linear-gradient(45deg,rgba(255,255,255,.012) 0 2px,transparent 2px 5px)}
+.serif{font-family:"DM Serif Display",serif;font-weight:400}
+.wrap{max-width:1300px;margin:0 auto;padding:0 56px}
+/* moldura art déco (assinatura) */
+.deco{position:relative;border:1px solid var(--brass-dim)}
+.deco::before,.deco::after{content:"";position:absolute;width:14px;height:14px;border:1px solid var(--brass)}
+.deco::before{top:-5px;left:-5px;border-right:0;border-bottom:0}
+.deco::after{bottom:-5px;right:-5px;border-left:0;border-top:0}
+nav{display:flex;align-items:center;gap:40px;height:88px}
+.logo{display:flex;align-items:center;gap:12px;font:400 26px "DM Serif Display",serif;letter-spacing:.01em}
+.logo svg{width:30px;height:30px}
+.logo em{color:var(--brass)}
+nav .links{display:flex;gap:30px;font-size:13px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+nav .links .on{color:var(--brass)}
+nav .right{margin-left:auto;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.rule{height:1px;background:linear-gradient(90deg,transparent,var(--brass-dim) 15%,var(--brass-dim) 85%,transparent)}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.26em;text-transform:uppercase;color:var(--brass)}
+.btn{display:inline-flex;align-items:center;gap:10px;height:54px;padding:0 28px;background:var(--brass);color:#16130b;font:800 13px Manrope;letter-spacing:.16em;text-transform:uppercase;border:0}
+.btn.ghost{background:transparent;color:var(--brass);border:1px solid var(--brass)}
+
+/* HOME */
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center;padding:40px 0 30px}
+.stage{position:relative;height:560px;perspective:1300px}
+.stage .bd{position:absolute;left:40px;top:40px;width:470px;transform:rotateX(52deg) rotateZ(-32deg);box-shadow:0 60px 80px rgba(0,0,0,.55),0 0 0 14px #2a1c10,0 0 0 15px var(--brass-dim)}
+.stage .bd .pb-sq img{transform:rotateZ(32deg) rotateX(-52deg) translateY(-24%);transform-origin:50% 90%;width:96%;height:96%}
+.lamp{position:absolute;left:120px;top:-40px;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,rgba(201,164,92,.22),transparent 65%)}
+.plaque{position:absolute;right:10px;bottom:30px;padding:16px 20px;background:var(--table);width:210px}
+.plaque .k{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.plaque .v{font:400 34px "DM Serif Display";color:var(--brass);line-height:1.1}
+.plaque .s{font-size:12px;color:var(--muted)}
+h1{font:400 74px/1.02 "DM Serif Display",serif;margin:18px 0 22px;letter-spacing:-.01em}
+h1 em{color:var(--brass)}
+.lead{font-size:18px;color:var(--muted);max-width:30em;margin:0 0 34px}
+.enter{display:flex;gap:0;max-width:540px}
+.enter label{flex:1;display:flex;align-items:center;gap:12px;height:54px;padding:0 18px;background:var(--table);border:1px solid var(--brass-dim);border-right:0;color:var(--muted)}
+.enter label span{color:var(--ivory);font-weight:500}
+.enter label .cur{width:1.5px;height:22px;background:var(--brass);margin-left:-8px}
+.alt{margin-top:18px;font-size:13px;color:var(--muted)}
+.alt a{color:var(--brass);text-decoration:none;border-bottom:1px solid var(--brass-dim)}
+.feats{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;padding:26px 0 60px}
+.feat{padding:26px 26px 24px;background:linear-gradient(180deg,var(--table),transparent)}
+.feat i{color:var(--brass);font-size:26px}
+.feat h3{font:400 26px "DM Serif Display";margin:14px 0 6px}
+.feat p{margin:0;color:var(--muted);font-size:14px}
+
+/* ESPERA */
+.wait{display:grid;grid-template-columns:1fr 1fr;gap:70px;align-items:center;padding:50px 0}
+.wait h2{font:400 56px/1.05 "DM Serif Display";margin:16px 0}
+.wait h2 em{color:var(--brass)}
+.prog{margin:34px 0 18px}
+.prog .track{height:4px;background:var(--table-2);position:relative}
+.prog .track b{position:absolute;inset:0 65% 0 0;background:var(--brass)}
+.prog .track b::after{content:"";position:absolute;right:-6px;top:-5px;width:14px;height:14px;transform:rotate(45deg);background:var(--brass)}
+.prog .row{display:flex;justify-content:space-between;margin-top:14px;font-size:13px;color:var(--muted)}
+.prog .row b{color:var(--ivory);font-weight:700}
+.months{display:flex;gap:6px;margin-top:22px}
+.months span{flex:1;height:26px;background:var(--table);font-size:10px;display:grid;place-items:center;color:var(--muted)}
+.months span.ok{background:var(--table-2);color:var(--brass)}
+.months span.now{outline:1px solid var(--brass);color:var(--ivory)}
+.game{padding:34px;background:var(--table);text-align:center}
+.game .eyebrow{display:block;margin-bottom:6px}
+.game h3{font:400 34px "DM Serif Display";margin:0 0 6px}
+.game p{margin:0 0 26px;color:var(--muted);font-size:14px}
+.clock{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:0 auto;width:460px;background:#2a1c10;padding:18px 18px 22px;border-radius:14px 14px 6px 6px;box-shadow:0 30px 50px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08);position:relative}
+.clock::before,.clock::after{content:"";position:absolute;top:-16px;width:56px;height:16px;border-radius:6px 6px 0 0;background:#3a2816}
+.clock::before{left:70px;top:-10px;height:10px}
+.clock::after{right:70px;background:var(--brass)}
+.face{margin:0 6px;padding:22px 0;background:#0b120f;border-radius:8px;font:400 48px "DM Serif Display";color:var(--muted);box-shadow:inset 0 0 0 2px #3a2816}
+.face.run{color:var(--brass);box-shadow:inset 0 0 0 2px var(--brass)}
+.face small{display:block;font:700 10px Manrope;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+.game .btn{margin-top:26px}
+.score{display:flex;justify-content:center;gap:34px;margin-top:22px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.score b{display:block;font:400 26px "DM Serif Display";letter-spacing:0;text-transform:none;color:var(--ivory)}
+
+/* PERFIL */
+.ph{display:flex;align-items:center;gap:28px;padding:40px 0 30px}
+.av{width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:var(--table);box-shadow:0 0 0 1px var(--brass),0 0 0 7px var(--felt),0 0 0 8px var(--brass-dim);font:400 52px "DM Serif Display";color:var(--brass)}
+.ph h2{font:400 58px/1 "DM Serif Display";margin:8px 0}
+.ph .meta{display:flex;gap:22px;color:var(--muted);font-size:14px}
+.ph .meta b{color:var(--ivory)}
+.ph .btn{margin-left:auto}
+.rates{display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
+.rate{padding:22px 24px;background:var(--table)}
+.rate .k{display:flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.rate .k i{color:var(--brass)}
+.rate .v{font:400 52px/1.1 "DM Serif Display";margin:6px 0 2px}
+.rate .d{font-size:13px;font-weight:700}
+.up{color:var(--win)} .dn{color:var(--loss)}
+.spark{height:34px;margin-top:10px}
+.spark path{fill:none;stroke:var(--brass);stroke-width:1.5}
+.cols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:22px;padding:24px 0 50px}
+.panel{padding:24px 26px;background:var(--table)}
+.panel h3{font:400 26px "DM Serif Display";margin:0 0 2px}
+.panel .sub{font-size:12px;color:var(--muted);margin-bottom:18px}
+.bar{margin-bottom:15px}
+.bar .t{display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px}
+.bar .t span{color:var(--muted);font-size:12px}
+.bar .g{display:flex;height:6px;gap:2px}
+.bar .g b{background:var(--win)} .bar .g u{background:var(--muted);opacity:.5} .bar .g s{background:var(--loss)}
+.win{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid rgba(201,164,92,.14);font-size:14px}
+.win .r{margin-left:auto;font:400 22px "DM Serif Display";color:var(--brass)}
+.win .tag{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.12em}
+.mini{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+.mini div{padding:14px 16px;border:1px solid var(--brass-dim)}
+.mini span{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.mini b{display:block;font:400 34px "DM Serif Display";font-weight:400;color:var(--brass)}
+
+/* REVIEW */
+.rv{display:grid;grid-template-columns:280px 1fr 330px;gap:28px;padding:22px 0}
+.moves{background:var(--table);padding:18px 0;height:740px;display:flex;flex-direction:column}
+.moves h4,.side h4{margin:0 20px 12px;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--brass)}
+.op{margin:0 20px 14px;padding:10px 12px;border:1px solid var(--brass-dim);font-size:13px}
+.op b{display:block;font:400 18px "DM Serif Display";font-weight:400}
+.ml{list-style:none;margin:0;padding:0;font-size:14px;flex:1}
+.ml li{display:grid;grid-template-columns:38px 1fr 1fr;padding:7px 20px}
+.ml li:nth-child(odd){background:rgba(0,0,0,.14)}
+.ml li span:first-child{color:var(--muted)}
+.ml .cur{color:#16130b;background:var(--brass);padding:0 6px;margin-left:-6px;font-weight:700}
+.ml .q{color:var(--loss);font-weight:700}
+.ml .g{color:var(--win);font-weight:700}
+.ctrl{display:flex;justify-content:center;gap:6px;padding:12px 20px 0;border-top:1px solid rgba(201,164,92,.14)}
+.ctrl button{width:44px;height:40px;background:transparent;border:1px solid var(--brass-dim);color:var(--ivory);font-size:16px}
+.center{display:flex;flex-direction:column;gap:14px}
+.pl{display:flex;align-items:center;gap:12px;font-size:15px}
+.pl .dot{width:12px;height:12px;border-radius:50%;border:1px solid var(--muted)}
+.pl .dot.b{background:#0b120f} .pl .dot.w{background:var(--ivory)}
+.pl .tm{margin-left:auto;font:400 22px "DM Serif Display";padding:2px 14px;background:var(--table)}
+.pl .tm.on{background:var(--brass);color:#16130b}
+.bw{display:grid;grid-template-columns:20px 1fr;gap:12px}
+.evb{position:relative;background:var(--ivory);margin:12px 0;box-shadow:0 0 0 1px var(--brass-dim)}
+.evb b{position:absolute;inset:0 0 38% 0;background:#0b120f;border-bottom:2px solid var(--brass)}
+.evb span{position:absolute;left:-4px;right:-4px;bottom:6px;text-align:center;font-size:9px;font-weight:800;color:#16130b}
+.bframe{box-shadow:0 0 0 10px #2a1c10,0 0 0 11px var(--brass-dim),0 30px 60px rgba(0,0,0,.5);margin:12px 12px 12px 0}
+.side{display:flex;flex-direction:column;gap:20px}
+.acc{display:grid;grid-template-columns:1fr 1fr;background:var(--table);padding:20px 0}
+.acc div{text-align:center}
+.acc div+div{border-left:1px solid rgba(201,164,92,.18)}
+.acc b{display:block;font:400 46px/1 "DM Serif Display";font-weight:400}
+.acc span{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.acc .me b{color:var(--brass)}
+.cnt{background:var(--table);padding:16px 20px}
+.cnt table{width:100%;border-collapse:collapse;font-size:13px}
+.cnt td{padding:5px 0}
+.cnt td:nth-child(2),.cnt td:nth-child(3){text-align:right;width:44px;font-weight:700}
+.cnt .sym{display:inline-block;width:28px;font-weight:800}
+.chartbox{background:var(--table);padding:16px 20px 18px}
+.chartbox .chart{height:120px}
+.ins{padding:16px 20px;border-left:2px solid var(--brass);background:linear-gradient(90deg,rgba(201,164,92,.08),transparent);font-size:14px}
+.ins b{font:400 19px "DM Serif Display";display:block;font-weight:400;color:var(--brass)}
+</style>
+</head>
+<body>
+
+<!-- ====================== HOME ====================== -->
+<section data-tela="home">
+  <div class="wrap">
+    <nav>
+      <div class="logo"><svg viewBox="0 0 32 32" fill="none" stroke="#C9A45C" stroke-width="1.3"><path d="M16 3l4 4-4 4-4-4z"/><path d="M11 13h10l-2 10h-6z"/><path d="M8 28h16M10 25h12"/></svg><span>Chess<em>Metrics</em></span></div>
+      <div class="links"><span class="on">Salão</span><span>Perfil</span><span>Aberturas</span><span>Review</span></div>
+      <div class="right">Chess.com · dados públicos</div>
+    </nav>
+    <div class="rule"></div>
+    <div class="hero">
+      <div class="stage">
+        <div class="lamp"></div>
+        <div class="bd" data-board="" data-opts='{"coords":false,"last":["c4","f7"]}'></div>
+        <div class="plaque deco"><div class="k">Sua mesa</div><div class="v">2.888</div><div class="s">partidas prontas para leitura</div></div>
+      </div>
+      <div>
+        <span class="eyebrow">Clube de análise · desde a 1ª partida</span>
+        <h1>Cada lance conta uma <em>história.</em> Puxe uma cadeira.</h1>
+        <p class="lead">Digite seu usuário do Chess.com. A gente organiza ratings, aberturas, táticas e os erros que se repetem, numa mesa só.</p>
+        <div class="enter">
+          <label><i data-i="user"></i><span>z0rnlucas</span><i class="cur"></i></label>
+          <button class="btn">Entrar <i data-i="arrowR"></i></button>
+        </div>
+        <div class="alt">Só quer revisar um jogo? <a href="#">Cole um PGN ou link</a></div>
+      </div>
+    </div>
+    <div class="feats">
+      <div class="feat deco"><i data-i="chart"></i><h3>O placar da vida</h3><p>Rating por modalidade, sequências e o horário em que você joga melhor.</p></div>
+      <div class="feat deco"><i data-i="book"></i><h3>Seu repertório</h3><p>Aberturas e defesas ranqueadas por uso e aproveitamento real.</p></div>
+      <div class="feat deco"><i data-i="target"></i><h3>Review com motor</h3><p>Stockfish no navegador, lance a lance, sem enviar nada a servidor.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== ESPERA ====================== -->
+<section data-tela="espera">
+  <div class="wrap">
+    <nav>
+      <div class="logo"><svg viewBox="0 0 32 32" fill="none" stroke="#C9A45C" stroke-width="1.3"><path d="M16 3l4 4-4 4-4-4z"/><path d="M11 13h10l-2 10h-6z"/><path d="M8 28h16M10 25h12"/></svg><span>Chess<em>Metrics</em></span></div>
+      <div class="right" style="margin-left:auto">Primeira visita · z0rnlucas</div>
+    </nav>
+    <div class="rule"></div>
+    <div class="wait">
+      <div>
+        <span class="eyebrow">Arrumando a sua mesa</span>
+        <h2>Buscando 40 meses de partidas. <em>Leva uns minutos</em>, só desta vez.</h2>
+        <p class="lead" style="margin:0">Enquanto o garçom traz o arquivo, teste o reflexo no relógio ao lado.</p>
+        <div class="prog">
+          <div class="track"><b></b></div>
+          <div class="row"><span><b>14</b> de 40 meses</span><span>≈ 2 min restantes</span></div>
+          <div class="months">
+            <span class="ok">J</span><span class="ok">F</span><span class="ok">M</span><span class="ok">A</span><span class="ok">M</span><span class="ok">J</span><span class="ok">J</span><span class="ok">A</span><span class="ok">S</span><span class="ok">O</span><span class="ok">N</span><span class="ok">D</span><span class="ok">J</span><span class="ok">F</span><span class="now">M</span><span>A</span><span>M</span><span>J</span><span>J</span><span>A</span>
+          </div>
+        </div>
+      </div>
+      <div class="game deco">
+        <span class="eyebrow">Passatempo</span>
+        <h3>Relógio de reflexo</h3>
+        <p>O tempo some na tela. Aperte o botão quando achar que chegou a 0:00,0.</p>
+        <div class="clock">
+          <div class="face run">0:0?,?<small>Você</small></div>
+          <div class="face">3:00,0<small>Relógio</small></div>
+        </div>
+        <button class="btn">Parar agora <i data-i="clock"></i></button>
+        <div class="score"><span><b>0,12 s</b>melhor erro</span><span><b>5</b>tentativas</span><span><b>Ouro</b>nível</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== PERFIL ====================== -->
+<section data-tela="perfil">
+  <div class="wrap">
+    <nav>
+      <div class="logo"><svg viewBox="0 0 32 32" fill="none" stroke="#C9A45C" stroke-width="1.3"><path d="M16 3l4 4-4 4-4-4z"/><path d="M11 13h10l-2 10h-6z"/><path d="M8 28h16M10 25h12"/></svg><span>Chess<em>Metrics</em></span></div>
+      <div class="links"><span>Salão</span><span class="on">Perfil</span><span>Aberturas</span><span>Review</span></div>
+      <div class="right">Atualizado hoje, 18:20</div>
+    </nav>
+    <div class="rule"></div>
+    <div class="ph">
+      <div class="av">z</div>
+      <div>
+        <span class="eyebrow">Sócio do clube</span>
+        <h2>z0rnlucas</h2>
+        <div class="meta"><span>Brasil</span><span><b>2.888</b> partidas</span><span><b>48,2%</b> vitórias</span><span>desde 2023</span></div>
+      </div>
+      <button class="btn ghost">Sincronizar <i data-i="clock"></i></button>
+    </div>
+    <div class="rates">
+      <div class="rate deco"><div class="k"><i data-i="clock"></i>Rápidas</div><div class="v">1.268</div><div class="d up">▲ 42 em 30 dias</div><svg class="spark" viewBox="0 0 200 34" preserveAspectRatio="none"><path d="M0 28 L25 26 L50 27 L75 20 L100 22 L125 15 L150 14 L175 9 L200 5"/></svg></div>
+      <div class="rate"><div class="k"><i data-i="bolt"></i>Blitz</div><div class="v">1.061</div><div class="d up">▲ 18 em 30 dias</div><svg class="spark" viewBox="0 0 200 34" preserveAspectRatio="none"><path d="M0 24 L25 22 L50 26 L75 21 L100 18 L125 20 L150 16 L175 15 L200 13"/></svg></div>
+      <div class="rate"><div class="k"><i data-i="flame"></i>Bullet</div><div class="v">978</div><div class="d dn">▼ 23 em 30 dias</div><svg class="spark" viewBox="0 0 200 34" preserveAspectRatio="none"><path d="M0 10 L25 12 L50 9 L75 15 L100 14 L125 19 L150 18 L175 22 L200 24"/></svg></div>
+      <div class="rate"><div class="k"><i data-i="board"></i>Diárias</div><div class="v">941</div><div class="d" style="color:var(--muted)">sem jogos no período</div><svg class="spark" viewBox="0 0 200 34" preserveAspectRatio="none"><path d="M0 18 L200 18" style="stroke-dasharray:3 4;opacity:.5"/></svg></div>
+    </div>
+    <div class="cols">
+      <div class="panel">
+        <h3>Aberturas de brancas</h3><div class="sub">vitórias · empates · derrotas</div>
+        <div class="bar"><div class="t">Italiana <span>428 jogos · 53,7%</span></div><div class="g"><b style="flex:54"></b><u style="flex:6"></u><s style="flex:40"></s></div></div>
+        <div class="bar"><div class="t">Peão da Dama <span>151 · 48,3%</span></div><div class="g"><b style="flex:48"></b><u style="flex:5"></u><s style="flex:47"></s></div></div>
+        <div class="bar"><div class="t">Peão do Rei <span>136 · 51,5%</span></div><div class="g"><b style="flex:52"></b><u style="flex:4"></u><s style="flex:44"></s></div></div>
+        <div class="bar"><div class="t">Gambito da Dama <span>98 · 48,0%</span></div><div class="g"><b style="flex:48"></b><u style="flex:7"></u><s style="flex:45"></s></div></div>
+      </div>
+      <div class="panel">
+        <h3>Defesas de pretas</h3><div class="sub">vitórias · empates · derrotas</div>
+        <div class="bar"><div class="t">Philidor <span>127 jogos · 55,9%</span></div><div class="g"><b style="flex:56"></b><u style="flex:4"></u><s style="flex:40"></s></div></div>
+        <div class="bar"><div class="t">Moderna <span>85 · 43,5%</span></div><div class="g"><b style="flex:43"></b><u style="flex:6"></u><s style="flex:51"></s></div></div>
+        <div class="bar"><div class="t">Caro-Kann <span>82 · 45,1%</span></div><div class="g"><b style="flex:45"></b><u style="flex:8"></u><s style="flex:47"></s></div></div>
+        <div class="bar"><div class="t">Siciliana <span>64 · 46,9%</span></div><div class="g"><b style="flex:47"></b><u style="flex:3"></u><s style="flex:50"></s></div></div>
+      </div>
+      <div class="panel">
+        <h3>Noites memoráveis</h3><div class="sub">vitórias contra os mais fortes</div>
+        <div class="win"><i data-i="trophy" style="color:var(--brass)"></i><div>tm_alves<br><span class="tag">rápida</span></div><span class="r">1.512</span></div>
+        <div class="win"><i data-i="trophy" style="color:var(--brass)"></i><div>ka_horvat<br><span class="tag">blitz</span></div><span class="r">1.398</span></div>
+        <div class="win"><i data-i="trophy" style="color:var(--brass)"></i><div>pedro_g<br><span class="tag">rápida</span></div><span class="r">1.377</span></div>
+        <div class="mini"><div><span>Táticas</span><b>1.644</b></div><div><span>Puzzle Rush</span><b>23</b></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== REVIEW ====================== -->
+<section data-tela="review">
+  <div class="wrap">
+    <nav>
+      <div class="logo"><svg viewBox="0 0 32 32" fill="none" stroke="#C9A45C" stroke-width="1.3"><path d="M16 3l4 4-4 4-4-4z"/><path d="M11 13h10l-2 10h-6z"/><path d="M8 28h16M10 25h12"/></svg><span>Chess<em>Metrics</em></span></div>
+      <div class="links"><span>Salão</span><span>Perfil</span><span>Aberturas</span><span class="on">Review</span></div>
+      <div class="right"><i data-i="gear"></i> Stockfish 19 · prof. 18</div>
+    </nav>
+    <div class="rule"></div>
+    <div class="rv">
+      <div class="moves">
+        <h4>Lances</h4>
+        <div class="op">Abertura<b>Italiana · Giuoco Pianissimo</b></div>
+        <ol class="ml">
+          <li><span>1.</span><span>e4</span><span>e5</span></li>
+          <li><span>2.</span><span>Cf3</span><span>Cc6</span></li>
+          <li><span>3.</span><span>Bc4</span><span>Bc5</span></li>
+          <li><span>4.</span><span>c3</span><span>Cf6</span></li>
+          <li><span>5.</span><span>d3</span><span>d6</span></li>
+          <li><span>6.</span><span>O-O</span><span>O-O</span></li>
+          <li><span>7.</span><span><em class="cur">Te1</em></span><span>a6</span></li>
+          <li><span>8.</span><span>Bb3</span><span class="q">Ba7 ?!</span></li>
+          <li><span>9.</span><span>h3</span><span>Ce7</span></li>
+          <li><span>10.</span><span class="g">d4 !</span><span>Cg6</span></li>
+          <li><span>11.</span><span>Cbd2</span><span class="q">c6 ?</span></li>
+          <li><span>12.</span><span>Cf1</span><span>h6</span></li>
+          <li><span>13.</span><span class="g">Cg3 !</span><span>Te8</span></li>
+        </ol>
+        <div class="ctrl"><button><i data-i="first"></i></button><button><i data-i="prev"></i></button><button><i data-i="next"></i></button><button><i data-i="last"></i></button><button><i data-i="flip"></i></button></div>
+      </div>
+      <div class="center">
+        <div class="pl"><span class="dot b"></span>kristof_93 <span style="color:var(--muted)">(1.249)</span><span class="tm">4:12</span></div>
+        <div class="bw">
+          <div class="evb"><b></b><span>+0,4</span></div>
+          <div class="bframe" data-board="" data-opts='{"last":["c4","f7"],"hl":["f7"]}'></div>
+        </div>
+        <div class="pl"><span class="dot w"></span>z0rnlucas <span style="color:var(--muted)">(1.268)</span><span class="tm on">5:38</span></div>
+      </div>
+      <div class="side">
+        <div class="acc deco"><div class="me"><b>86,4</b><span>Precisão sua</span></div><div><b>71,2</b><span>Oponente</span></div></div>
+        <div class="cnt"><h4 style="margin:0 0 10px">Classificação</h4><table>
+          <tr><td><span class="sym" style="color:var(--brass)">!!</span>Brilhante</td><td>1</td><td style="color:var(--muted)">0</td></tr>
+          <tr><td><span class="sym" style="color:var(--win)">!</span>Ótimo</td><td>3</td><td style="color:var(--muted)">1</td></tr>
+          <tr><td><span class="sym" style="color:#E9C46A">?!</span>Imprecisão</td><td>2</td><td style="color:var(--muted)">4</td></tr>
+          <tr><td><span class="sym" style="color:var(--loss)">?</span>Erro</td><td>0</td><td style="color:var(--muted)">2</td></tr>
+          <tr><td><span class="sym" style="color:#c0392b">??</span>Capivarada</td><td>0</td><td style="color:var(--muted)">1</td></tr>
+        </table></div>
+        <div class="chartbox"><h4 style="margin:0 0 10px">Avaliação</h4><div class="chart" data-eval="11"></div></div>
+        <div class="ins"><b>Lance 11 … c6?</b>As pretas perdem o controle de d5. Melhor era 11…Be6, mantendo a tensão.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script src="assets/proto.js"></script>
+</body>
+</html>

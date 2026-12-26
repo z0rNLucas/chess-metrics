@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Protótipo 1 · Súmula</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;0,9..144,900;1,9..144,500;1,9..144,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/proto.css">
+<script src="assets/proto.js"></script>
+<style>
+/* Conceito 1: Súmula. Papel (60) · kraft (30) · caneta vermelha (10). */
+:root{
+  --paper:#F2ECDF; --kraft:#DCD2BE; --kraft-2:#E7DFCF; --ink:#1E2A2F; --ink-2:#56605F; --red:#C23B22;
+  --sq-l:#EFE6D2; --sq-d:#B39F7C; --sq-last:rgba(194,59,34,.22); --sq-hl:rgba(194,59,34,.55);
+  --ic-w:1.5; --ev-w:#FBF8F1; --ev-b:#2A3438; --ev-area:rgba(251,248,241,.9); --ev-line:#1E2A2F; --ev-dot:#C23B22; --ev-dot-ring:#F2ECDF;
+}
+body{background:var(--paper);color:var(--ink);font:16px/1.55 "IBM Plex Sans",sans-serif;
+  background-image:repeating-linear-gradient(0deg,transparent 0 31px,rgba(30,42,47,.06) 31px 32px);}
+.disp{font-family:"Fraunces",serif;letter-spacing:-.02em}
+.mono{font-family:"IBM Plex Mono",monospace}
+.wrap{width:1440px;margin:0 auto;padding:0 72px}
+.mast{display:flex;align-items:center;gap:22px;padding:22px 0;border-bottom:2px solid var(--ink)}
+.mast .logo{font:900 26px "Fraunces";letter-spacing:-.03em}
+.mast .logo em{font-style:italic;font-weight:500;color:var(--red)}
+.mast nav{display:flex;gap:26px;margin-left:40px;font-weight:500;color:var(--ink-2)}
+.mast nav a.on{color:var(--ink);text-decoration:underline 2px var(--red);text-underline-offset:6px}
+.mast .sp{flex:1}
+.mast .ed{font:500 13px "IBM Plex Mono";color:var(--ink-2);text-transform:uppercase;letter-spacing:.08em}
+.btn{display:inline-flex;align-items:center;gap:10px;font:600 15px "IBM Plex Sans";padding:13px 22px;border:2px solid var(--ink);background:var(--ink);color:var(--paper);border-radius:2px}
+.btn.alt{background:transparent;color:var(--ink)}
+.tag{font:600 12px "IBM Plex Mono";letter-spacing:.1em;text-transform:uppercase;color:var(--red)}
+/* ---------- HOME ---------- */
+.h-grid{display:grid;grid-template-columns:1.08fr .92fr;gap:64px;padding:58px 0 40px;align-items:start}
+.h-grid h1{font:900 92px/0.94 "Fraunces";letter-spacing:-.045em;margin:18px 0 22px}
+.h-grid h1 em{font-weight:500;font-style:italic;color:var(--red)}
+.h-grid p.lead{font-size:19px;color:var(--ink-2);max-width:560px;margin:0 0 34px}
+.field{display:flex;align-items:flex-end;gap:14px;max-width:620px}
+.field label{flex:1;display:block}
+.field small{display:block;font:600 12px "IBM Plex Mono";letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+.field .line{display:block;border-bottom:2px solid var(--ink);padding:6px 0;font:500 28px "IBM Plex Mono";color:var(--ink)}
+.field .line .caret{display:inline-block;width:2px;height:28px;background:var(--red);vertical-align:-4px;margin-left:2px}
+.h-note{margin-top:18px;font-size:14px;color:var(--ink-2)}
+.sheet{background:var(--kraft-2);border:2px solid var(--ink);padding:26px 28px;position:relative;transform:rotate(1.2deg);box-shadow:10px 12px 0 var(--kraft)}
+.sheet h3{font:700 22px "Fraunces";margin:0 0 4px}
+.sheet .meta{display:flex;gap:22px;font:500 13px "IBM Plex Mono";color:var(--ink-2);border-bottom:1px solid var(--ink);padding-bottom:10px;margin-bottom:6px}
+.sheet table{width:100%;border-collapse:collapse;font:500 16px "IBM Plex Mono"}
+.sheet td{padding:6px 8px;border-bottom:1px solid rgba(30,42,47,.18)}
+.sheet td:first-child{width:38px;color:var(--ink-2)}
+.circ{position:relative}
+.circ::after{content:"";position:absolute;inset:-3px -8px;border:2px solid var(--red);border-radius:50%;transform:rotate(-4deg)}
+.mark{font:700 italic 18px "Fraunces";color:var(--red);margin-left:6px}
+.scribble{position:absolute;right:-26px;top:128px;font:500 italic 20px "Fraunces";color:var(--red);transform:rotate(-6deg);width:170px;line-height:1.15}
+.scribble svg{width:60px;height:40px;stroke:var(--red);fill:none;stroke-width:2;display:block;margin-left:-40px}
+.mini{width:180px;position:absolute;left:-60px;bottom:-56px;border:2px solid var(--ink);transform:rotate(-5deg);background:var(--paper);padding:6px}
+.feat{display:grid;grid-template-columns:repeat(3,1fr);border-top:2px solid var(--ink);margin-top:40px}
+.feat div{padding:26px 28px 6px 0}
+.feat div+div{padding-left:28px;border-left:1px solid var(--ink)}
+.feat b{display:flex;align-items:center;gap:10px;font:700 22px "Fraunces";margin:8px 0}
+.feat b i{color:var(--red)}
+.feat p{margin:0;color:var(--ink-2)}
+/* ---------- ESPERA ---------- */
+.w-grid{display:grid;grid-template-columns:1fr 520px;gap:70px;padding:56px 0}
+.w-grid h1{font:900 64px/1 "Fraunces";letter-spacing:-.04em;margin:14px 0}
+.ruler{margin:30px 0 8px;height:28px;border:2px solid var(--ink);position:relative;background:repeating-linear-gradient(90deg,var(--ink) 0 1px,transparent 1px 14px)}
+.ruler span{position:absolute;inset:0 65% 0 0;background:var(--red);opacity:.9}
+.w-log{font:500 14px "IBM Plex Mono";color:var(--ink-2);line-height:1.9;margin-top:24px}
+.w-log b{color:var(--ink)}
+.game{border:2px solid var(--ink);background:var(--kraft-2);padding:22px}
+.game header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+.game h2{font:700 28px "Fraunces";margin:0}
+.game .board{border:2px solid var(--ink)}
+.q{display:flex;align-items:center;gap:12px;margin:18px 0 12px;font-size:17px}
+.opts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.opts button{font:600 22px "IBM Plex Mono";padding:12px 0;background:var(--paper);border:2px solid var(--ink);color:var(--ink);border-radius:2px}
+.opts button.ok{background:var(--ink);color:var(--paper)}
+.score{display:flex;gap:24px;margin-top:16px;font:500 14px "IBM Plex Mono";color:var(--ink-2)}
+.score b{color:var(--ink);font-size:18px}
+/* ---------- PERFIL ---------- */
+.p-head{display:grid;grid-template-columns:150px 1fr auto;gap:34px;align-items:center;padding:44px 0 30px;border-bottom:2px solid var(--ink)}
+.avatar{width:150px;height:150px;border:2px solid var(--ink);border-radius:50%;display:grid;place-items:center;background:var(--kraft);font:900 italic 78px "Fraunces";color:var(--red)}
+.p-head h1{font:900 68px/1 "Fraunces";letter-spacing:-.04em;margin:6px 0 10px}
+.p-head .meta{display:flex;gap:22px;color:var(--ink-2);font:500 14px "IBM Plex Mono"}
+.ratings{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:2px solid var(--ink)}
+.ratings div{padding:26px 24px 22px 0}
+.ratings div+div{padding-left:24px;border-left:1px solid var(--ink)}
+.ratings small{display:flex;gap:8px;align-items:center;font:600 12px "IBM Plex Mono";letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+.ratings strong{display:block;font:700 60px/1.05 "Fraunces";letter-spacing:-.03em}
+.ratings em{font:500 14px "IBM Plex Mono";font-style:normal}
+.up{color:#2F6B3E}.dn{color:var(--red)}
+.p-cols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0}
+.p-cols>section{padding:26px 28px 26px 0}
+.p-cols>section+section{padding-left:28px;border-left:1px solid var(--ink)}
+.p-cols h2{font:700 26px "Fraunces";margin:0 0 4px}
+.p-cols .sub{font-size:14px;color:var(--ink-2);margin-bottom:12px}
+ol.rank{list-style:none;margin:0;padding:0;counter-reset:r}
+ol.rank li{display:grid;grid-template-columns:34px 1fr auto;align-items:baseline;padding:9px 0;border-bottom:1px solid rgba(30,42,47,.2);counter-increment:r}
+ol.rank li::before{content:counter(r);font:900 italic 24px "Fraunces";color:var(--red)}
+ol.rank span{font:500 13px "IBM Plex Mono";color:var(--ink-2)}
+.wins td{padding:9px 0;border-bottom:1px solid rgba(30,42,47,.2);font-size:15px}
+.wins td:last-child{text-align:right;font:600 15px "IBM Plex Mono"}
+.wins{width:100%;border-collapse:collapse}
+.stat2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:22px}
+.stat2 div{border:2px solid var(--ink);padding:14px 16px;background:var(--kraft-2)}
+.stat2 strong{font:700 36px "Fraunces"}
+/* ---------- REVIEW ---------- */
+.r-top{display:flex;align-items:center;gap:16px;padding:20px 0;border-bottom:2px solid var(--ink)}
+.r-top .sp{flex:1}
+.r-grid{display:grid;grid-template-columns:28px 560px 1fr;gap:18px;padding:22px 0}
+.evbar{border:2px solid var(--ink);background:var(--ev-b);position:relative}
+.evbar span{position:absolute;left:0;right:0;bottom:0;height:56%;background:var(--ev-w)}
+.evbar b{position:absolute;bottom:4px;left:0;right:0;text-align:center;font:600 10px "IBM Plex Mono";color:var(--ink)}
+.plyr{display:flex;justify-content:space-between;align-items:center;padding:8px 2px;font-weight:600}
+.plyr .clk{font:600 16px "IBM Plex Mono";padding:3px 10px;border:2px solid var(--ink)}
+.plyr .clk.on{background:var(--ink);color:var(--paper)}
+.r-board{border:2px solid var(--ink)}
+.side{display:grid;grid-template-rows:auto auto 1fr auto auto;gap:14px;border:2px solid var(--ink);background:var(--kraft-2);padding:18px 20px}
+.acc{display:grid;grid-template-columns:1fr 1fr;gap:0;border-bottom:1px solid var(--ink);padding-bottom:12px}
+.acc div+div{border-left:1px solid var(--ink);padding-left:18px}
+.acc strong{font:700 44px/1 "Fraunces"}
+.acc small{display:block;font:600 12px "IBM Plex Mono";letter-spacing:.08em;color:var(--ink-2);text-transform:uppercase}
+.moves{width:100%;border-collapse:collapse;font:500 15px "IBM Plex Mono"}
+.moves td{padding:5px 6px;border-bottom:1px solid rgba(30,42,47,.15)}
+.moves td.n{color:var(--ink-2);width:34px}
+.moves td s{text-decoration:none;font-size:11px;color:var(--ink-2);margin-left:6px}
+.moves td.cur{background:var(--ink);color:var(--paper)}
+.moves td.cur s{color:var(--kraft)}
+.chart{height:96px;border:1px solid var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font:500 12px "IBM Plex Mono";color:var(--ink-2)}
+.legend b{color:var(--red);font:700 italic 15px "Fraunces"}
+.ctrl{display:flex;gap:8px}
+.ctrl button{flex:1;padding:10px 0;border:2px solid var(--ink);background:var(--paper);color:var(--ink);font-size:20px;border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- ======================= HOME ======================= -->
+<div data-tela="home">
+<div class="wrap">
+  <header class="mast">
+    <span class="logo">Chess<em>Metrics</em></span>
+    <nav><a class="on">Início</a><a>Perfil</a><a>Aberturas</a><a>Review</a></nav>
+    <span class="sp"></span><span class="ed">Edição local · sem login</span>
+  </header>
+  <div class="h-grid">
+    <div>
+      <span class="tag">Estatísticas e análise · dados do chess.com</span>
+      <h1 class="disp">Toda partida deixa um <em>rastro.</em> Leia o seu.</h1>
+      <p class="lead">Suas partidas viram uma súmula comentada: onde você ganha, onde perde tempo e quais aberturas merecem a próxima hora de estudo.</p>
+      <div class="field">
+        <label><small>Jogador</small><span class="line">z0rnlucas<span class="caret"></span></span></label>
+        <span class="btn">Ler minhas partidas <i data-i="arrowR"></i></span>
+      </div>
+      <div class="h-note"><span class="btn alt" style="padding:9px 16px">Revisar uma partida <i data-i="search"></i></span>&nbsp;&nbsp;não precisa de usuário, só o link da partida.</div>
+    </div>
+    <div style="position:relative;padding:10px 26px 0 40px">
+      <div class="sheet">
+        <h3>Súmula · Partida rápida 10+0</h3>
+        <div class="meta"><span>Brancas: z0rnlucas</span><span>Pretas: m_rocha</span><span>1-0</span></div>
+        <table>
+          <tr><td>1.</td><td>e4</td><td>e5</td></tr>
+          <tr><td>2.</td><td>Cf3</td><td>Cc6</td></tr>
+          <tr><td>3.</td><td>Bc4</td><td>Bc5</td></tr>
+          <tr><td>4.</td><td>c3</td><td>Cf6</td></tr>
+          <tr><td>5.</td><td>d3</td><td><span class="circ">h6</span><span class="mark">?!</span></td></tr>
+          <tr><td>6.</td><td>b4<span class="mark">!</span></td><td>Bb6</td></tr>
+          <tr><td>7.</td><td>a4</td><td>a6</td></tr>
+          <tr><td>8.</td><td>O-O</td><td>d6</td></tr>
+        </table>
+        <div class="scribble"><svg viewBox="0 0 60 40"><path d="M58 4C40 8 20 18 6 34M6 34l2-12M6 34l12-2"/></svg>perde tempo; abertura italiana, 5º lance</div>
+      </div>
+      <div class="mini"><div data-board data-opts='{"coords":false,"last":["b2","b4"]}'></div></div>
+    </div>
+  </div>
+  <div class="feat">
+    <div><span class="tag">§ 1</span><b><i data-i="book"></i>Aberturas</b><p>Pódio do que você mais joga e do que mais rende, de brancas e de pretas.</p></div>
+    <div><span class="tag">§ 2</span><b><i data-i="chart"></i>Padrões</b><p>Horários, sequências e como você perde: no tempo, no mate ou desistindo.</p></div>
+    <div><span class="tag">§ 3</span><b><i data-i="search"></i>Review</b><p>Cada lance avaliado pelo Stockfish, com o tempo gasto e a precisão final.</p></div>
+  </div>
+</div>
+</div>
+
+<!-- ======================= ESPERA ======================= -->
+<div data-tela="espera">
+<div class="wrap">
+  <header class="mast"><span class="logo">Chess<em>Metrics</em></span><span class="sp"></span><span class="ed">Primeira leitura · z0rnlucas</span></header>
+  <div class="w-grid">
+    <div>
+      <span class="tag">Baixando o arquivo do chess.com</span>
+      <h1 class="disp">Estamos copiando 40 meses de súmulas. Leva uns minutos.</h1>
+      <p class="lead" style="color:var(--ink-2);font-size:18px;max-width:560px">Só na primeira vez. Enquanto isso, treine a visão do tabuleiro: diga o nome da casa marcada.</p>
+      <div class="ruler"><span></span></div>
+      <div class="mono" style="display:flex;justify-content:space-between;font-size:14px"><span>14 de 40 meses</span><span>≈ 2 min restantes</span></div>
+      <div class="w-log">
+        <div><b>✓</b> 2023/01 · 112 partidas</div>
+        <div><b>✓</b> 2023/02 · 87 partidas</div>
+        <div><b>✓</b> 2023/03 · 131 partidas</div>
+        <div style="color:var(--red)">→ 2023/04 · baixando…</div>
+      </div>
+    </div>
+    <div class="game">
+      <header><h2>Qual é a casa?</h2><span class="tag">passatempo</span></header>
+      <div class="board"><div data-board data-opts='{"coords":false,"pieces":false,"hl":["f5"]}'></div></div>
+      <div class="q"><i data-i="target"></i> A casa marcada em vermelho é…</div>
+      <div class="opts"><button>e4</button><button class="ok">f5</button><button>c6</button><button>g3</button></div>
+      <div class="score"><span>Acertos <b>7</b></span><span>Sequência <b>3</b></span><span>Tempo médio <b>2,1 s</b></span></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ======================= PERFIL ======================= -->
+<div data-tela="perfil">
+<div class="wrap">
+  <header class="mast">
+    <span class="logo">Chess<em>Metrics</em></span>
+    <nav><a>Início</a><a class="on">Perfil</a><a>Aberturas</a><a>Review</a></nav>
+    <span class="sp"></span><span class="ed">Atualizado hoje, 18:20</span>
+  </header>
+  <div class="p-head">
+    <div class="avatar">z</div>
+    <div>
+      <span class="tag">Ficha do jogador</span>
+      <h1 class="disp">z0rnlucas</h1>
+      <div class="meta"><span>Brasil</span><span>no chess.com desde 2023</span><span>2.888 partidas</span><span>48,2% de vitórias</span></div>
+    </div>
+    <span class="btn alt">Sincronizar <i data-i="clock"></i></span>
+  </div>
+  <div class="ratings">
+    <div><small><i data-i="clock"></i>Rápidas</small><strong>1.268</strong><em class="up">+42 em 30 dias</em></div>
+    <div><small><i data-i="bolt"></i>Blitz</small><strong>1.061</strong><em class="up">+18 em 30 dias</em></div>
+    <div><small><i data-i="flame"></i>Bullet</small><strong>978</strong><em class="dn">−23 em 30 dias</em></div>
+    <div><small><i data-i="book"></i>Diárias</small><strong>941</strong><em>sem jogos no período</em></div>
+  </div>
+  <div class="p-cols">
+    <section>
+      <h2>Aberturas de brancas</h2><div class="sub">mais jogadas · aproveitamento</div>
+      <ol class="rank">
+        <li>Italiana<span>428 · 53,7%</span></li>
+        <li>Peão da Dama<span>151 · 48,3%</span></li>
+        <li>Gambito da Dama<span>98 · 48,0%</span></li>
+        <li>Peão do Rei<span>136 · 51,5%</span></li>
+      </ol>
+    </section>
+    <section>
+      <h2>Defesas de pretas</h2><div class="sub">mais jogadas · aproveitamento</div>
+      <ol class="rank">
+        <li>Philidor<span>127 · 55,9%</span></li>
+        <li>Moderna<span>85 · 43,5%</span></li>
+        <li>Caro-Kann<span>82 · 45,1%</span></li>
+        <li>Siciliana<span>64 · 46,9%</span></li>
+      </ol>
+    </section>
+    <section>
+      <h2>Melhores vitórias</h2><div class="sub">oponentes mais fortes</div>
+      <table class="wins">
+        <tr><td>contra <b>tm_alves</b> · rápida</td><td>1.512</td></tr>
+        <tr><td>contra <b>ka_horvat</b> · blitz</td><td>1.398</td></tr>
+        <tr><td>contra <b>pedro_g</b> · rápida</td><td>1.377</td></tr>
+        <tr><td>contra <b>nmiranda</b> · bullet</td><td>1.301</td></tr>
+      </table>
+      <div class="stat2">
+        <div><small class="tag" style="color:var(--ink-2)">Táticas</small><br><strong>1.644</strong></div>
+        <div><small class="tag" style="color:var(--ink-2)">Puzzle Rush</small><br><strong>23</strong></div>
+      </div>
+    </section>
+  </div>
+</div>
+</div>
+
+<!-- ======================= REVIEW ======================= -->
+<div data-tela="review">
+<div class="wrap">
+  <div class="r-top">
+    <span class="btn alt" style="padding:8px 14px"><i data-i="arrowL"></i> Voltar</span>
+    <span class="logo disp" style="font:900 22px Fraunces">Chess<em style="color:var(--red);font-weight:500">Metrics</em></span>
+    <span class="tag" style="margin-left:14px">Review · Italiana, Giuoco Piano · rápida 10+0</span>
+    <span class="sp"></span><span class="btn alt" style="padding:8px 12px"><i data-i="gear"></i></span>
+  </div>
+  <div class="r-grid">
+    <div class="evbar"><span></span><b>+0,4</b></div>
+    <div>
+      <div class="plyr"><span>m_rocha <span class="mono" style="color:var(--ink-2)">(1.244)</span></span><span class="clk">7:41</span></div>
+      <div class="r-board" data-board data-opts='{"last":["e8","g8"]}'></div>
+      <div class="plyr"><span>z0rnlucas <span class="mono" style="color:var(--ink-2)">(1.268)</span></span><span class="clk on">8:02</span></div>
+    </div>
+    <div class="side">
+      <div class="acc">
+        <div><small>Precisão · brancas</small><strong>86,4</strong></div>
+        <div><small>Precisão · pretas</small><strong>71,2</strong></div>
+      </div>
+      <div class="tag">Súmula comentada</div>
+      <table class="moves">
+        <tr><td class="n">1.</td><td>e4<s>0:02</s></td><td>e5<s>0:03</s></td></tr>
+        <tr><td class="n">2.</td><td>Cf3<s>0:02</s></td><td>Cc6<s>0:04</s></td></tr>
+        <tr><td class="n">3.</td><td>Bc4<s>0:05</s></td><td>Bc5<s>0:06</s></td></tr>
+        <tr><td class="n">4.</td><td>c3<s>0:11</s></td><td>Cf6<s>0:09</s></td></tr>
+        <tr><td class="n">5.</td><td>d3<s>0:07</s></td><td>d6<s>0:21</s></td></tr>
+        <tr><td class="n">6.</td><td>O-O<s>0:04</s></td><td class="cur">O-O<s>0:15</s></td></tr>
+        <tr><td class="n">7.</td><td>Te1<s>0:32</s></td><td>a6<span class="mark">?!</span><s>0:48</s></td></tr>
+        <tr><td class="n">8.</td><td>Bb3<s>0:06</s></td><td>Ba7<s>0:05</s></td></tr>
+        <tr><td class="n">9.</td><td>h3<s>0:09</s></td><td>Ce7<span class="mark">?</span><s>1:12</s></td></tr>
+        <tr><td class="n">10.</td><td>d4<span class="mark">!</span><s>0:40</s></td><td>Cg6<s>0:18</s></td></tr>
+      </table>
+      <div class="chart" data-eval="11"></div>
+      <div class="legend"><span><b>!!</b> brilhante</span><span><b>!</b> ótimo</span><span><b>?!</b> imprecisão</span><span><b>?</b> erro</span><span><b>??</b> capivarada</span><span><b>L</b> livro</span></div>
+      <div class="ctrl"><button><i data-i="first"></i></button><button><i data-i="prev"></i></button><button><i data-i="next"></i></button><button><i data-i="last"></i></button><button><i data-i="flip"></i></button></div>
+    </div>
+  </div>
+</div>
+</div>
+</body>
+</html>

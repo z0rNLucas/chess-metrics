@@ -1,0 +1,11 @@
+<!doctype html>
+<!-- Auxiliar de captura: abre batch6.html num iframe com largura exata (?w=390&h=4400&q=dark%3D1). -->
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#888}iframe{border:0;display:block}</style></head>
+<body><script>
+const p = new URLSearchParams(location.search);
+const f = document.createElement("iframe");
+f.style.width = (p.get("w") || 390) + "px";
+f.style.height = (p.get("h") || 4400) + "px";
+f.src = "batch6.html" + (p.get("q") ? "?" + p.get("q") : "");
+document.body.appendChild(f);
+</script></body></html>
